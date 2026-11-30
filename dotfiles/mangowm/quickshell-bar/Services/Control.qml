@@ -39,6 +39,10 @@ Singleton {
     // A scan takes a few seconds; without this the list reads
     // "No networks found" while it is still working.
     property bool scanning: false
+    property string wifiPromptSsid: ""
+    readonly property bool wifiPromptOpen: wifiPromptSsid !== ""
+    property string wifiConnectingSsid: ""
+    property string wifiError: ""
 
     // Idle inhibit is kept here so a single service backs every tile. The
     // IdleInhibitor object itself has to be attached to the bar's window, so it
@@ -81,6 +85,7 @@ Singleton {
             scanWifi();
         } else {
             wifiNetworks = [];
+            closeWifiPrompt();
         }
     }
 
@@ -139,17 +144,44 @@ Singleton {
         act([device.connected ? "bt-disconnect" : "bt-connect", device.mac]);
     }
 
-    function connectWifi(ssid) {
-        if (ssid) act(["wifi-connect", ssid]);
+    function openWifiPrompt(ssid) {
+        if (!ssid) return;
+        wifiError = "";
+        wifiPromptSsid = ssid;
     }
 
-    function scanWifi() {
+    function closeWifiPrompt() {
+        wifiPromptSsid = "";
+        wifiError = "";
+    }
+
+    function connectWifi(ssid, password) {
+        if (!ssid) return;
+        wifiError = "";
+        wifiConnectingSsid = ssid;
+        wifiConnector.targetSsid = ssid;
+        wifiConnector.running = false;
+        wifiConnector.command = ["bash", Paths.script("control.sh"), "wifi-connect", ssid];
+        wifiConnector.environment = ({ WIFI_PASSWORD: password ?? "" });
+        wifiConnector.running = true;
+    }
+
+    function disconnectWifi() {
+        wifiError = "";
+        wifiPromptSsid = "";
+        act(["wifi-disconnect"]);
+    }
+
+    function scanWifi(forceRescan) {
         if (!wifiRadio && wifiDevice === "") return;
         scanning = true;
         scanGuard.restart();
         if (lister.running) {
             lister.running = false;
         }
+        lister.command = forceRescan
+            ? ["bash", Paths.script("control.sh"), "wifi-list", "--rescan"]
+            : ["bash", Paths.script("control.sh"), "wifi-list"];
         lister.running = true;
     }
 
@@ -170,6 +202,51 @@ Singleton {
 
     Process {
         id: runner
+    }
+
+    Process {
+        id: wifiConnector
+        property string targetSsid: ""
+        property string lastErr: ""
+        property bool failed: false
+
+        onStarted: {
+            lastErr = "";
+            failed = false;
+        }
+
+        function applyFailure(msg) {
+            const cleaned = (msg ?? "").trim() || "Failed to connect to Wi-Fi";
+            root.wifiError = cleaned;
+            // If an existing saved profile lacks or has invalid secrets, open
+            // the password prompt so the user can enter a new passphrase.
+            if (root.wifiPromptSsid === "" && targetSsid !== "" && /secret|password|psk|auth/i.test(cleaned)) {
+                root.wifiPromptSsid = targetSsid;
+            }
+        }
+
+        stderr: StdioCollector {
+            onStreamFinished: {
+                wifiConnector.lastErr = (text ?? "").trim();
+                if (wifiConnector.failed && wifiConnector.lastErr !== "") {
+                    wifiConnector.applyFailure(wifiConnector.lastErr);
+                }
+            }
+        }
+
+        onExited: (code, status) => {
+            root.wifiConnectingSsid = "";
+            if (code === 0) {
+                root.wifiPromptSsid = "";
+                root.wifiError = "";
+                probe.running = false;
+                probe.running = true;
+                settle.restart();
+            } else {
+                wifiConnector.failed = true;
+                wifiConnector.applyFailure(wifiConnector.lastErr);
+            }
+        }
     }
 
     Timer {

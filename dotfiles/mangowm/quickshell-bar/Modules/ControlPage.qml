@@ -13,6 +13,7 @@ Item {
 
     // "" | "network" | "bluetooth"
     property string section: "network"
+    property bool showWifiPassword: false
 
     readonly property real tileWidth: (width - Theme.panelPad * 2 - 6) / 2
 
@@ -24,8 +25,24 @@ Item {
         }
     }
 
+    Component.onDestruction: Control.closeWifiPrompt()
+
+    Connections {
+        target: Control
+        function onWifiPromptSsidChanged() {
+            if (Control.wifiPromptSsid !== "") {
+                root.showWifiPassword = false;
+                wifiPasswordInput.text = "";
+                Qt.callLater(() => wifiPasswordInput.forceActiveFocus());
+            }
+        }
+    }
+
     function open(name) {
         section = section === name ? "" : name;
+        if (section !== "network") {
+            Control.closeWifiPrompt();
+        }
         // Only scan while the network list is actually visible.
         if (section === "network" && Control.wifiRadio) {
             Control.scanWifi();
@@ -199,7 +216,7 @@ Item {
                             anchors.fill: parent
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
-                            onClicked: Control.scanWifi()
+                            onClicked: Control.scanWifi(true)
                         }
                     }
 
@@ -241,30 +258,302 @@ Item {
             }
 
             // Wi-Fi network list
-            Column {
+            Flickable {
                 width: parent.width
-                spacing: 2
+                height: Math.min(wifiListCol.implicitHeight, 220)
+                contentHeight: wifiListCol.implicitHeight
+                clip: true
+                interactive: contentHeight > height
+                boundsBehavior: Flickable.StopAtBounds
                 visible: Control.wifiDevice !== "" && Control.wifiRadio && Control.wifiNetworks.length > 0
 
-                Repeater {
-                    model: Control.wifiNetworks
+                Column {
+                    id: wifiListCol
+                    width: parent.width
+                    spacing: 2
 
-                    delegate: DeviceRow {
-                        required property var modelData
+                    Repeater {
+                        model: Control.wifiNetworks
 
-                        width: parent.width
-                        label: `${modelData.ssid}${modelData.security ? "  ·  " + modelData.security : ""}`
-                        selected: modelData.active === true
-                        icon: {
-                            const sig = modelData.signal || 0;
-                            if (sig >= 75) return "󰤨";
-                            if (sig >= 50) return "󰤥";
-                            if (sig >= 25) return "󰤢";
-                            return "󰤟";
+                        delegate: DeviceRow {
+                            required property var modelData
+
+                            width: parent.width
+                            label: modelData.ssid
+                            selected: modelData.active === true
+                            busy: Control.wifiConnectingSsid === modelData.ssid
+                            badge: modelData.active ? "Connected" : (modelData.saved ? "Saved" : "")
+                            rightIcon: modelData.security ? "󰌾" : ""
+                            icon: {
+                                const sig = modelData.signal || 0;
+                                if (sig >= 75) return "󰤨";
+                                if (sig >= 50) return "󰤥";
+                                if (sig >= 25) return "󰤢";
+                                return "󰤟";
+                            }
+                            onActivated: {
+                                if (Control.wifiConnectingSsid !== "") return;
+                                if (modelData.active) {
+                                    Control.disconnectWifi();
+                                } else if (modelData.saved || !modelData.security) {
+                                    Control.closeWifiPrompt();
+                                    Control.connectWifi(modelData.ssid, "");
+                                } else if (modelData.security.indexOf("802.1X") !== -1) {
+                                    Control.closeWifiPrompt();
+                                    Control.wifiError = `${modelData.ssid} uses Enterprise (802.1X) — configure it in Network Connections`;
+                                    Control.openEditor();
+                                } else {
+                                    Control.openWifiPrompt(modelData.ssid);
+                                }
+                            }
                         }
-                        onActivated: Control.connectWifi(modelData.ssid)
                     }
                 }
+            }
+
+            // Inline Wi-Fi password prompt
+            Rectangle {
+                id: wifiPromptCard
+                width: parent.width
+                implicitHeight: wifiPromptCol.implicitHeight + 16
+                radius: Theme.chipRadius + 2
+                color: Theme.tint
+                border.width: 1
+                border.color: Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.45)
+                visible: Control.wifiDevice !== "" && Control.wifiRadio && Control.wifiPromptOpen
+
+                Column {
+                    id: wifiPromptCol
+                    anchors {
+                        left: parent.left
+                        right: parent.right
+                        top: parent.top
+                        margins: 8
+                    }
+                    spacing: 8
+
+                    Item {
+                        width: parent.width
+                        height: 20
+
+                        Row {
+                            anchors.left: parent.left
+                            anchors.right: promptCloseBtn.left
+                            anchors.rightMargin: 6
+                            anchors.verticalCenter: parent.verticalCenter
+                            spacing: 6
+
+                            Text {
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: "󰌾"
+                                color: Theme.accent
+                                font.family: Theme.iconFamily
+                                renderType: Text.QtRendering
+                                font.pixelSize: 12
+                            }
+
+                            Text {
+                                width: parent.width - 18
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: `Password for ${Control.wifiPromptSsid}`
+                                color: Theme.fg
+                                font.family: Theme.fontFamily
+                                renderType: Text.QtRendering
+                                font.pixelSize: Theme.fontSizeSmall
+                                font.weight: Font.DemiBold
+                                elide: Text.ElideRight
+                            }
+                        }
+
+                        Rectangle {
+                            id: promptCloseBtn
+                            anchors.right: parent.right
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: 20
+                            height: 20
+                            radius: 10
+                            color: promptCloseMouse.containsMouse ? Theme.hover : "transparent"
+
+                            Text {
+                                anchors.centerIn: parent
+                                text: "󰅖"
+                                color: promptCloseMouse.containsMouse ? Theme.fg : Theme.fgDim
+                                font.family: Theme.iconFamily
+                                renderType: Text.QtRendering
+                                font.pixelSize: 11
+                            }
+
+                            MouseArea {
+                                id: promptCloseMouse
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: Control.closeWifiPrompt()
+                            }
+                        }
+                    }
+
+                    Rectangle {
+                        width: parent.width
+                        height: 30
+                        radius: Theme.chipRadius
+                        color: Theme.pressed
+                        border.width: 1
+                        border.color: wifiPasswordInput.activeFocus ? Theme.accent : Theme.islandBorder
+
+                        TextInput {
+                            id: wifiPasswordInput
+                            anchors {
+                                left: parent.left
+                                right: toggleVisBtn.left
+                                leftMargin: 10
+                                rightMargin: 6
+                                verticalCenter: parent.verticalCenter
+                            }
+                            color: Theme.fg
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.fontSizeSmall
+                            echoMode: root.showWifiPassword ? TextInput.Normal : TextInput.Password
+                            selectionColor: Theme.accent
+                            selectedTextColor: Theme.onAccent
+                            clip: true
+                            enabled: Control.wifiConnectingSsid === ""
+
+                            Text {
+                                anchors.fill: parent
+                                verticalAlignment: Text.AlignVCenter
+                                visible: wifiPasswordInput.text.length === 0
+                                text: "Enter Wi-Fi password…"
+                                color: Theme.fgFaint
+                                font.family: Theme.fontFamily
+                                renderType: Text.QtRendering
+                                font.pixelSize: Theme.fontSizeSmall
+                            }
+
+                            Keys.onPressed: event => {
+                                if (event.key === Qt.Key_Escape) {
+                                    Control.closeWifiPrompt();
+                                    event.accepted = true;
+                                } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+                                    if (wifiPasswordInput.text.length > 0 && Control.wifiConnectingSsid === "") {
+                                        Control.connectWifi(Control.wifiPromptSsid, wifiPasswordInput.text);
+                                    }
+                                    event.accepted = true;
+                                }
+                            }
+                        }
+
+                        Rectangle {
+                            id: toggleVisBtn
+                            anchors.right: parent.right
+                            anchors.rightMargin: 4
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: 22
+                            height: 22
+                            radius: 6
+                            color: visMouse.containsMouse ? Theme.hover : "transparent"
+
+                            Text {
+                                anchors.centerIn: parent
+                                text: root.showWifiPassword ? "󰈉" : "󰈈"
+                                color: visMouse.containsMouse ? Theme.fg : Theme.fgDim
+                                font.family: Theme.iconFamily
+                                renderType: Text.QtRendering
+                                font.pixelSize: 13
+                            }
+
+                            MouseArea {
+                                id: visMouse
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: {
+                                    root.showWifiPassword = !root.showWifiPassword;
+                                    wifiPasswordInput.forceActiveFocus();
+                                }
+                            }
+                        }
+                    }
+
+                    Row {
+                        width: parent.width
+                        spacing: 6
+                        layoutDirection: Qt.RightToLeft
+
+                        Rectangle {
+                            height: 24
+                            width: connectBtnText.implicitWidth + 18
+                            radius: Theme.chipRadius
+                            readonly property bool canSubmit: wifiPasswordInput.text.length > 0 && Control.wifiConnectingSsid === ""
+                            color: canSubmit
+                                ? (connectBtnMouse.containsMouse ? Qt.lighter(Theme.accent, 1.1) : Theme.accent)
+                                : Theme.pressed
+                            opacity: canSubmit ? 1.0 : 0.55
+
+                            Text {
+                                id: connectBtnText
+                                anchors.centerIn: parent
+                                text: Control.wifiConnectingSsid === Control.wifiPromptSsid ? "Connecting…" : "Connect"
+                                color: parent.canSubmit ? Theme.onAccent : Theme.fgDim
+                                font.family: Theme.fontFamily
+                                renderType: Text.QtRendering
+                                font.pixelSize: Theme.fontSizeSmall - 1
+                                font.weight: Font.DemiBold
+                            }
+
+                            MouseArea {
+                                id: connectBtnMouse
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: parent.canSubmit ? Qt.PointingHandCursor : Qt.ArrowCursor
+                                onClicked: {
+                                    if (parent.canSubmit) {
+                                        Control.connectWifi(Control.wifiPromptSsid, wifiPasswordInput.text);
+                                    }
+                                }
+                            }
+                        }
+
+                        Rectangle {
+                            height: 24
+                            width: cancelBtnText.implicitWidth + 16
+                            radius: Theme.chipRadius
+                            color: cancelBtnMouse.containsMouse ? Theme.hover : Theme.tint
+                            border.width: 1
+                            border.color: Theme.islandBorder
+
+                            Text {
+                                id: cancelBtnText
+                                anchors.centerIn: parent
+                                text: "Cancel"
+                                color: Theme.fgDim
+                                font.family: Theme.fontFamily
+                                renderType: Text.QtRendering
+                                font.pixelSize: Theme.fontSizeSmall - 1
+                            }
+
+                            MouseArea {
+                                id: cancelBtnMouse
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: Control.closeWifiPrompt()
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Wi-Fi error feedback
+            Text {
+                width: parent.width
+                visible: Control.wifiDevice !== "" && Control.wifiRadio && Control.wifiError !== ""
+                text: Control.wifiError
+                color: Theme.urgent
+                wrapMode: Text.WordWrap
+                font.family: Theme.fontFamily
+                renderType: Text.QtRendering
+                font.pixelSize: Theme.fontSizeSmall - 1
             }
 
             Text {

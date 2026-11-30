@@ -29,6 +29,12 @@ Scope {
     property string page: ""
     readonly property bool expanded: page !== ""
 
+    onPageChanged: {
+        if (page !== "control" && Control.wifiPromptOpen) {
+            Control.closeWifiPrompt();
+        }
+    }
+
     PanelWindow {
         id: barWindow
 
@@ -37,7 +43,9 @@ Scope {
 
         WlrLayershell.layer: WlrLayer.Top
         WlrLayershell.namespace: "quickshell-island"
-        WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+        WlrLayershell.keyboardFocus: (root.page === "control" && Control.wifiPromptOpen)
+            ? WlrKeyboardFocus.Exclusive
+            : WlrKeyboardFocus.None
 
         anchors {
             top: true
