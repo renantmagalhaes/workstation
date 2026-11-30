@@ -103,6 +103,7 @@ Singleton {
                     root.activeMonitorName = activeMon ?? Quickshell.screens[0]?.name ?? "DP-1";
                     LauncherManager.closeLauncher();
                     WallpaperManager.closePicker();
+                    DeadKeysManager.closePicker();
                     root.open = true;
                 } catch (e) {
                     console.log("Overview snapshot parse error:", e);

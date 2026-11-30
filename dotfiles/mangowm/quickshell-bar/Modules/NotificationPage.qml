@@ -218,6 +218,7 @@ Item {
 
                 delegate: Rectangle {
                     id: card
+                    readonly property var notifItem: modelData
                     width: notifList.width
                     implicitHeight: cardContent.implicitHeight + 16
                     radius: 12
@@ -386,6 +387,9 @@ Item {
                                     model: modelData.actions
 
                                     Rectangle {
+                                        id: actionBtn
+                                        required property var modelData
+
                                         width: actionText.implicitWidth + 14
                                         height: 22
                                         radius: 6
@@ -396,7 +400,7 @@ Item {
                                         Text {
                                             id: actionText
                                             anchors.centerIn: parent
-                                            text: modelData.text
+                                            text: actionBtn.modelData.text
                                             color: actMouse.containsMouse ? Theme.accent : Theme.fg
                                             font.family: Theme.fontFamily; renderType: Text.QtRendering
                                             font.pixelSize: 10
@@ -408,7 +412,7 @@ Item {
                                             anchors.fill: parent
                                             hoverEnabled: true
                                             cursorShape: Qt.PointingHandCursor
-                                            onClicked: model.modelData.invoke()
+                                            onClicked: card.notifItem.invokeAction(actionBtn.modelData.identifier)
                                         }
                                     }
                                 }

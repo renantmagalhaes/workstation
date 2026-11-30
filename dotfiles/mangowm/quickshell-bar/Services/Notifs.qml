@@ -36,7 +36,7 @@ Singleton {
     }
 
     function removeItem(item) {
-        if (!item) return;
+        if (!item || root.list.indexOf(item) === -1) return;
         item.popup = false;
         root.list = root.list.filter(n => n !== item);
         root.popupVersion++;

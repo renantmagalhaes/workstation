@@ -32,7 +32,7 @@ Singleton {
     property bool btPowered: false
     property var btDevices: []
 
-    property bool dnd: false
+    readonly property bool dnd: Notifs.dnd
     property string profile: ""
 
     property var wifiNetworks: []
@@ -127,7 +127,7 @@ Singleton {
     }
 
     function toggleDnd() {
-        act(["dnd", dnd ? "off" : "on"]);
+        Notifs.toggleDnd();
     }
 
     function toggleKeepAwake() {
@@ -291,7 +291,6 @@ Singleton {
                 root.ethUuid = parsed.eth?.uuid ?? "";
                 root.btPowered = parsed.bt?.powered === true;
                 root.btDevices = parsed.bt?.devices ?? [];
-                root.dnd = parsed.dnd === true;
                 root.profile = parsed.profile ?? "";
 
                 if (root.wifiRadio && (root.wifiNetworks.length === 0 || root.wifiNetworks === null) && !root.scanning) {

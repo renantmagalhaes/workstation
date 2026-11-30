@@ -35,6 +35,23 @@ Scope {
         }
     }
 
+    Connections {
+        target: LauncherManager
+        function onOpenChanged() { if (LauncherManager.open) root.page = ""; }
+    }
+    Connections {
+        target: OverviewManager
+        function onOpenChanged() { if (OverviewManager.open) root.page = ""; }
+    }
+    Connections {
+        target: WallpaperManager
+        function onOpenChanged() { if (WallpaperManager.open) root.page = ""; }
+    }
+    Connections {
+        target: DeadKeysManager
+        function onOpenChanged() { if (DeadKeysManager.open) root.page = ""; }
+    }
+
     PanelWindow {
         id: barWindow
 

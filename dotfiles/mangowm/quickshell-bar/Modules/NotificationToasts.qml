@@ -42,6 +42,7 @@ PanelWindow {
 
             delegate: Item {
                 id: toastWrapper
+                readonly property var notifItem: modelData
                 width: toastCol.width
                 height: isExiting ? 0 : card.height
                 opacity: isExiting ? 0 : 1
@@ -185,10 +186,13 @@ PanelWindow {
 
                             Row {
                                 anchors.left: parent.left
+                                anchors.right: closeBtn.left
+                                anchors.rightMargin: 6
                                 anchors.verticalCenter: parent.verticalCenter
                                 spacing: 6
 
                                 Text {
+                                    width: Math.min(implicitWidth, parent.width - (criticalBadge.visible ? criticalBadge.width + 6 : 0))
                                     text: modelData.appName
                                     color: Theme.fgDim
                                     font.family: Theme.fontFamily; renderType: Text.QtRendering
@@ -198,6 +202,7 @@ PanelWindow {
                                 }
 
                                 Rectangle {
+                                    id: criticalBadge
                                     visible: modelData.urgency === 2
                                     width: 48
                                     height: 14
@@ -218,6 +223,7 @@ PanelWindow {
 
                             // Close button
                             Rectangle {
+                                id: closeBtn
                                 anchors.right: parent.right
                                 anchors.verticalCenter: parent.verticalCenter
                                 width: 18
@@ -282,6 +288,9 @@ PanelWindow {
                                 model: modelData.actions
 
                                 Rectangle {
+                                    id: actionBtn
+                                    required property var modelData
+
                                     width: actionText.implicitWidth + 14
                                     height: 22
                                     radius: 6
@@ -292,7 +301,7 @@ PanelWindow {
                                     Text {
                                         id: actionText
                                         anchors.centerIn: parent
-                                        text: modelData.text
+                                        text: actionBtn.modelData.text
                                         color: actMouse.containsMouse ? Theme.accent : Theme.fg
                                         font.family: Theme.fontFamily; renderType: Text.QtRendering
                                         font.pixelSize: 10
@@ -304,10 +313,7 @@ PanelWindow {
                                         anchors.fill: parent
                                         hoverEnabled: true
                                         cursorShape: Qt.PointingHandCursor
-                                        onClicked: {
-                                            model.modelData.invoke();
-                                            toastWrapper.triggerDismiss();
-                                        }
+                                        onClicked: toastWrapper.notifItem.invokeAction(actionBtn.modelData.identifier)
                                     }
                                 }
                             }

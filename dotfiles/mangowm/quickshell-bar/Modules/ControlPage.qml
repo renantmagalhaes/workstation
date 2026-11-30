@@ -69,7 +69,7 @@ Item {
                 width: root.tileWidth
                 title: "Network"
                 detail: Control.networkSummary
-                glyph: Control.ethConnected ? "󰈁" : Control.wifiConnected ? "󰖩" : Control.wifiRadio ? "󰖪" : "󰖪"
+                glyph: Control.ethConnected ? "󰈁" : Control.wifiConnected ? "󰖩" : Control.wifiRadio ? "󰤯" : "󰖪"
                 checked: Control.ethConnected || Control.wifiConnected
                 expandable: Control.wifiDevice !== "" || Control.ethDevice !== ""
                 expanded: root.section === "network"

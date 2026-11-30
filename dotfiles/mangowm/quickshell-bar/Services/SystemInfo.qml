@@ -42,6 +42,7 @@ Singleton {
     property real previousRx: -1
     property real previousTx: -1
     property real previousAt: 0
+    property string previousIface: ""
 
     readonly property real cpuRatio: cores > 0 ? Math.min(1, load1 / cores) : 0
     readonly property real memRatio: memTotalMib > 0 ? memUsedMib / memTotalMib : 0
@@ -112,8 +113,8 @@ Singleton {
                 const tx = parsed.txBytes ?? 0;
 
                 // Skip the first sample (no baseline) and guard against a
-                // counter reset when the interface changes.
-                if (root.previousRx >= 0 && now > root.previousAt && rx >= root.previousRx) {
+                // counter reset or interface change.
+                if (root.previousRx >= 0 && root.iface === root.previousIface && now > root.previousAt && rx >= root.previousRx && tx >= root.previousTx) {
                     const elapsed = now - root.previousAt;
                     root.rxRate = Math.max(0, (rx - root.previousRx) / elapsed);
                     root.txRate = Math.max(0, (tx - root.previousTx) / elapsed);
@@ -125,10 +126,14 @@ Singleton {
                     const nextTx = root.txHistory.slice(1);
                     nextTx.push(root.txRate);
                     root.txHistory = nextTx;
+                } else if (root.iface !== root.previousIface) {
+                    root.rxRate = 0;
+                    root.txRate = 0;
                 }
                 root.previousRx = rx;
                 root.previousTx = tx;
                 root.previousAt = now;
+                root.previousIface = root.iface;
             }
         }
     }

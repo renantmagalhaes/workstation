@@ -13,14 +13,13 @@
 #   control.sh wifi-disconnect
 #   control.sh bt on|off
 #   control.sh bt-connect MAC | bt-disconnect MAC
-#   control.sh dnd on|off
 #   control.sh profile NAME
 set -uo pipefail
 
 bt() { timeout 4 bluetoothctl "$@" 2>/dev/null; }
 
 state() {
-  local radio wifi_dev wifi_state ssid eth_dev eth_state powered dnd profile
+  local radio wifi_dev wifi_state ssid eth_dev eth_state powered profile
   radio=$(nmcli -t radio wifi 2>/dev/null)
 
   # First wifi / ethernet device, ignoring docker bridges and p2p shims.
@@ -82,9 +81,6 @@ state() {
     [ -z "$devices" ] && devices="[]"
   fi
 
-  dnd=false
-  case " $(makoctl mode 2>/dev/null | tr '\n' ' ') " in *" do-not-disturb "*) dnd=true ;; esac
-
   profile=$(powerprofilesctl get 2>/dev/null)
 
   jq -cn \
@@ -96,11 +92,11 @@ state() {
     --arg ethGateway "${eth_gateway:-}" --arg ethModel "$eth_model" \
     --arg ethUuid "${eth_uuid:-}" \
     --argjson powered "$powered" --argjson devices "$devices" \
-    --argjson dnd "$dnd" --arg profile "${profile:-}" \
+    --arg profile "${profile:-}" \
     '{wifi:{radio:$radio, device:$wifiDev, state:$wifiState, ssid:$ssid},
       eth:{device:$ethDev, state:$ethState, carrier:$ethCarrier, speed:$ethSpeed, mac:$ethMac, ip:$ethIp, gateway:$ethGateway, model:$ethModel, uuid:$ethUuid},
       bt:{powered:$powered, devices:$devices},
-      dnd:$dnd, profile:$profile}'
+      profile:$profile}'
 }
 
 find_wifi_uuid() {
@@ -300,7 +296,6 @@ case "${1:-state}" in
   bt) bt power "${2:-on}" >/dev/null ;;
   bt-connect) bt connect "${2:-}" >/dev/null ;;
   bt-disconnect) bt disconnect "${2:-}" >/dev/null ;;
-  dnd) [ "${2:-on}" = on ] && makoctl mode -a do-not-disturb >/dev/null 2>&1 || makoctl mode -r do-not-disturb >/dev/null 2>&1 ;;
   profile) powerprofilesctl set "${2:-balanced}" >/dev/null 2>&1 ;;
   *) echo "unknown: $1" >&2; exit 1 ;;
 esac

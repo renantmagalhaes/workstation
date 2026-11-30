@@ -24,6 +24,7 @@ Singleton {
     function openPicker(): void {
         LauncherManager.closeLauncher();
         OverviewManager.closeOverview();
+        DeadKeysManager.closePicker();
         const mon = Mango.focusedMonitor || (Quickshell.screens[0]?.name ?? "DP-1");
         root.activeMonitorName = mon;
         root.open = true;

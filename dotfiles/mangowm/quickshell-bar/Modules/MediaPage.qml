@@ -35,6 +35,7 @@ Item {
                 color: Theme.wsEmpty
 
                 Image {
+                    id: albumImg
                     anchors.fill: parent
                     source: Media.artUrl
                     sourceSize: Qt.size(64, 64)
@@ -46,7 +47,7 @@ Item {
 
                 Text {
                     anchors.centerIn: parent
-                    visible: Media.artUrl === ""
+                    visible: !albumImg.visible
                     text: "󰝚"
                     color: Theme.fgFaint
                     font.family: Theme.iconFamily
