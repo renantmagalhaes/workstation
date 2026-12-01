@@ -165,7 +165,7 @@ button.vivaldi .expand-arrow {
 /* } */
 
 /* ========================================================= */
-/* Vertical Tab Bar Auto Collapse on Hover                  */
+/* Vertical Tab Bar Auto Expand on Hover                    */
 /* ========================================================= */
 :root {
   --tabbar-collapsed-width: 44px;
@@ -176,8 +176,7 @@ button.vivaldi .expand-arrow {
 }
 
 /* Ensure tab bar wrapper doesn't affect page layout when expanding */
-#browser.tabs-left:not(.tabs-top):not(.tabs-bottom):not(.fullscreen) .tabbar-wrapper,
-#browser.tabs-right:not(.tabs-top):not(.tabs-bottom):not(.fullscreen) .tabbar-wrapper {
+#browser.tabs-left:not(.tabs-top):not(.tabs-bottom):not(.fullscreen) .tabbar-wrapper {
   position: relative !important;
   z-index: 1 !important;
   /* Only reserve collapsed width, tab bar overlays when expanded */
@@ -189,7 +188,7 @@ button.vivaldi .expand-arrow {
 /* Left Vertical Tab Bar                                     */
 /* ========================================================= */
 
-#browser.tabs-left #tabs-tabbar-container {
+#browser.tabs-left:not(.tabs-top):not(.tabs-bottom):not(.fullscreen) #tabs-tabbar-container {
   width: var(--tabbar-collapsed-width) !important;
   overflow: visible !important;
   position: absolute !important;
@@ -210,7 +209,8 @@ button.vivaldi .expand-arrow {
   transition-delay: 0s !important;
 }
 
-#browser.tabs-left #tabs-tabbar-container:hover {
+#browser.tabs-left:not(.tabs-top):not(.tabs-bottom):not(.fullscreen) #tabs-tabbar-container:hover,
+body:has(#vivaldi-tooltip:hover) #browser.tabs-left:not(.tabs-top):not(.tabs-bottom):not(.fullscreen) #tabs-tabbar-container {
   width: var(--tabbar-expanded-width) !important;
   position: absolute !important;
   contain: layout style !important;
@@ -236,21 +236,21 @@ button.vivaldi .expand-arrow {
 /* --------------------------------------------------------- */
 
 /* Fit tabs to collapsed container width */
-#browser.tabs-left #tabs-tabbar-container:not(:hover) .tab-position {
+body:not(:has(#vivaldi-tooltip:hover)) #browser.tabs-left:not(.tabs-top):not(.tabs-bottom):not(.fullscreen) #tabs-tabbar-container:not(:hover) .tab-position {
   width: 100% !important;
   padding: 0 !important;
   margin: 0 !important;
 }
 
 /* Center tab content and clear padding/background */
-#browser.tabs-left #tabs-tabbar-container:not(:hover) .tab {
+body:not(:has(#vivaldi-tooltip:hover)) #browser.tabs-left:not(.tabs-top):not(.tabs-bottom):not(.fullscreen) #tabs-tabbar-container:not(:hover) .tab {
   background: transparent !important;
   padding: 0 !important;
   margin: 0 !important;
   overflow: hidden !important;
 }
 
-#browser.tabs-left #tabs-tabbar-container:not(:hover) .tab .tab-header {
+body:not(:has(#vivaldi-tooltip:hover)) #browser.tabs-left:not(.tabs-top):not(.tabs-bottom):not(.fullscreen) #tabs-tabbar-container:not(:hover) .tab .tab-header {
   padding: 0 !important;
   margin: 0 !important;
   width: 100% !important;
@@ -258,22 +258,23 @@ button.vivaldi .expand-arrow {
 }
 
 /* Collapse non-icon elements so they occupy 0 space and cannot offset the favicon */
-#browser.tabs-left #tabs-tabbar-container:not(:hover) .tab :is(.title, .close, .tab-audio) {
+body:not(:has(#vivaldi-tooltip:hover)) #browser.tabs-left:not(.tabs-top):not(.tabs-bottom):not(.fullscreen) #tabs-tabbar-container:not(:hover) .tab :is(.title, .close, .tab-audio) {
   display: none !important;
 }
 
 /* Workspace button title collapse */
-#browser.tabs-left #tabs-tabbar-container:not(:hover) .button-toolbar.workspace-popup.tabbar-workspace-button {
+body:not(:has(#vivaldi-tooltip:hover)) #browser.tabs-left:not(.tabs-top):not(.tabs-bottom):not(.fullscreen) #tabs-tabbar-container:not(:hover) .button-toolbar.workspace-popup.tabbar-workspace-button {
   justify-content: center !important;
   padding: 0 !important;
 }
 
-#browser.tabs-left #tabs-tabbar-container:not(:hover) .button-toolbar.workspace-popup.tabbar-workspace-button .button-title {
+body:not(:has(#vivaldi-tooltip:hover)) #browser.tabs-left:not(.tabs-top):not(.tabs-bottom):not(.fullscreen) #tabs-tabbar-container:not(:hover) .button-toolbar.workspace-popup.tabbar-workspace-button .button-title {
   display: none !important;
 }
 
 /* Restore tab and workspace titles when expanded on hover (overrides Vivaldi's narrow-width hiding) */
-#browser.tabs-left #tabs-tabbar-container:hover .tab .title {
+#browser.tabs-left:not(.tabs-top):not(.tabs-bottom):not(.fullscreen) #tabs-tabbar-container:hover .tab .title,
+body:has(#vivaldi-tooltip:hover) #browser.tabs-left:not(.tabs-top):not(.tabs-bottom):not(.fullscreen) #tabs-tabbar-container .tab .title {
   display: block !important;
   flex: 1 1 auto !important;
   width: auto !important;
@@ -283,7 +284,8 @@ button.vivaldi .expand-arrow {
   visibility: visible !important;
 }
 
-#browser.tabs-left #tabs-tabbar-container:hover .button-toolbar.workspace-popup.tabbar-workspace-button .button-title {
+#browser.tabs-left:not(.tabs-top):not(.tabs-bottom):not(.fullscreen) #tabs-tabbar-container:hover .button-toolbar.workspace-popup.tabbar-workspace-button .button-title,
+body:has(#vivaldi-tooltip:hover) #browser.tabs-left:not(.tabs-top):not(.tabs-bottom):not(.fullscreen) #tabs-tabbar-container .button-toolbar.workspace-popup.tabbar-workspace-button .button-title {
   display: block !important;
   width: auto !important;
   max-width: none !important;
@@ -291,8 +293,22 @@ button.vivaldi .expand-arrow {
   visibility: visible !important;
 }
 
+#browser.tabs-left:not(.tabs-top):not(.tabs-bottom):not(.fullscreen) #tabs-tabbar-container:hover .tab:is(:hover, .active) .close,
+body:has(#vivaldi-tooltip:hover) #browser.tabs-left:not(.tabs-top):not(.tabs-bottom):not(.fullscreen) #tabs-tabbar-container .tab:is(:hover, .active) .close {
+  display: flex !important;
+  opacity: 1 !important;
+  visibility: visible !important;
+}
+
+#browser.tabs-left:not(.tabs-top):not(.tabs-bottom):not(.fullscreen) #tabs-tabbar-container:hover .tab:is(.audio-on, .audio-muted) .tab-audio,
+body:has(#vivaldi-tooltip:hover) #browser.tabs-left:not(.tabs-top):not(.tabs-bottom):not(.fullscreen) #tabs-tabbar-container .tab:is(.audio-on, .audio-muted) .tab-audio {
+  display: flex !important;
+  opacity: 1 !important;
+  visibility: visible !important;
+}
+
 /* Favicon button styling when collapsed - covers ~90% of the space */
-#browser.tabs-left #tabs-tabbar-container:not(:hover) .tab .favicon {
+body:not(:has(#vivaldi-tooltip:hover)) #browser.tabs-left:not(.tabs-top):not(.tabs-bottom):not(.fullscreen) #tabs-tabbar-container:not(:hover) .tab .favicon {
   background-color: var(--colorTabBar, rgba(255, 255, 255, 0.1)) !important;
   border-radius: 6px !important;
   padding: 4px !important;
@@ -310,11 +326,7 @@ button.vivaldi .expand-arrow {
   flex-shrink: 0 !important;
 }
 
-#browser.tabs-left #tabs-tabbar-container:not(:hover) .tab:not(.active):hover .favicon {
-  background-color: rgba(255, 255, 255, 0.2) !important;
-}
-
-#browser.tabs-left #tabs-tabbar-container:not(:hover) .tab .favicon :is(img, svg) {
+body:not(:has(#vivaldi-tooltip:hover)) #browser.tabs-left:not(.tabs-top):not(.tabs-bottom):not(.fullscreen) #tabs-tabbar-container:not(:hover) .tab .favicon :is(img, svg) {
   width: 20px !important;
   height: 20px !important;
   max-width: 20px !important;
@@ -322,7 +334,7 @@ button.vivaldi .expand-arrow {
   object-fit: contain !important;
 }
 
-#browser.tabs-left #tabs-tabbar-container:not(:hover) .tab.active .favicon {
+body:not(:has(#vivaldi-tooltip:hover)) #browser.tabs-left:not(.tabs-top):not(.tabs-bottom):not(.fullscreen) #tabs-tabbar-container:not(:hover) .tab.active .favicon {
   background-color: rgb(215, 215, 215) !important;
 }
 

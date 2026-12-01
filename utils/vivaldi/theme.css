@@ -18,9 +18,10 @@
 /* to fill the bar's height on its own.                      */
 /* ========================================================= */
 
-/* Use the entire left tab bar as the anchoring context */
+/* Use the entire left tab bar as the anchoring context and reserve space for the pinned Tabs button */
 #tabs-container.left {
   position: relative !important;
+  padding-bottom: 36px !important;
 }
 
 /* Pin the Tabs button to the very bottom of the left bar */

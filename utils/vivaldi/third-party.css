@@ -92,11 +92,6 @@
 /* Green trail show for active tab */
 .tab-position
   .tab.active:not(:has(.close:hover))
-  .tab-header::before,
-.tab-position
-  .tab.active:hover:not(
-    :has(.close:hover)
-  )
   .tab-header::before {
   /* border-radius: 12px !important; */
   transform: translateX(0);
@@ -105,22 +100,25 @@
 
 /* Red trail show when close button is hovered */
 .tab-position
-  .tab:hover
-  .close:hover
-  ~ .tab-header::after,
-.tab-position
-  .tab:hover
-  .close:hover
-  + .tab-header::after,
-.tab-position
   .tab:has(.close:hover)
-  .tab-header::after,
-.tab-position
-  .tab.active:has(.close:hover)
   .tab-header::after {
   /* border-radius: 12px !important; */
   transform: translateX(0);
   opacity: 1;
+}
+
+/* Suppress tab trails while left vertical tab bar is collapsed */
+body:not(:has(#vivaldi-tooltip:hover))
+  #browser.tabs-left:not(.tabs-top):not(.tabs-bottom):not(.fullscreen)
+  #tabs-tabbar-container:not(:hover)
+  .tab
+  .tab-header::before,
+body:not(:has(#vivaldi-tooltip:hover))
+  #browser.tabs-left:not(.tabs-top):not(.tabs-bottom):not(.fullscreen)
+  #tabs-tabbar-container:not(:hover)
+  .tab
+  .tab-header::after {
+  opacity: 0 !important;
 }
 
 /* Hide green trail when red trail is active - slide out to left */
@@ -464,7 +462,7 @@
   opacity: 0.4;
 }
 
-.tooltip {
+#vivaldi-tooltip .tooltip {
   /* display: none !important; */
   opacity: 0 !important;
   pointer-events: none !important;
@@ -569,7 +567,7 @@ body:has(#tabs-container.left)
   #vivaldi-tooltip
   .tooltip {
   left: calc(
-    var(--tabs-container-expand-width) -
+    var(--tabbar-expanded-width, 200px) -
       calc(var(--densityGap) * 2)
   ) !important;
   right: auto !important;
@@ -580,7 +578,7 @@ body:has(#tabs-container.right)
   #vivaldi-tooltip
   .tooltip {
   right: calc(
-    var(--tabs-container-expand-width) -
+    var(--tabbar-expanded-width, 200px) -
       calc(var(--densityGap) * 2)
   ) !important;
   left: auto !important;
