@@ -1,32 +1,25 @@
 -- Debugging (VS Code "Run and Debug"): nvim-dap + dap-ui + inline variable values.
--- Adapters (debugpy, delve, js-debug-adapter) are installed through Mason on first use.
--- `.vscode/launch.json` in the project is picked up automatically by nvim-dap.
+-- Adapters (debugpy, delve, js-debug-adapter; codelldb on-demand for C/C++/Rust) are installed
+-- through Mason on first use. `.vscode/launch.json` in the project is picked up automatically.
 
 local mason_root = vim.fn.stdpath("data") .. "/mason"
 
--- Install the Mason packages that are missing (in the background)
+local function resolve_bin(mason_rel, fallback_exe)
+  local mason_path = mason_root .. "/" .. mason_rel
+  if vim.fn.executable(mason_path) == 1 then
+    return mason_path
+  end
+  local sys_path = vim.fn.exepath(fallback_exe)
+  return sys_path ~= "" and sys_path or mason_path
+end
+
+-- Install the Mason debug adapters that are missing (handles fresh-machine registry refresh)
 local function ensure_mason_packages(names)
-  local ok, registry = pcall(require, "mason-registry")
-  if not ok then
-    return
-  end
+  local items = {}
   for _, name in ipairs(names) do
-    if registry.has_package(name) then
-      local pkg = registry.get_package(name)
-      if not pkg:is_installed() and not pkg:is_installing() then
-        vim.notify("Installing debug adapter " .. name .. "...", vim.log.levels.INFO)
-        pkg:install({}, function(success)
-          vim.schedule(function()
-            if success then
-              vim.notify("✓ " .. name .. " installed", vim.log.levels.INFO)
-            else
-              vim.notify("Failed to install " .. name .. " (see :Mason)", vim.log.levels.ERROR)
-            end
-          end)
-        end)
-      end
-    end
+    items[#items + 1] = { pkg = name, label = "debug adapter" }
   end
+  require("config.mason_ensure").ensure(items)
 end
 
 local function dap_call(fn, ...)
@@ -152,16 +145,17 @@ return {
         -- interpreter ($VIRTUAL_ENV, ./venv, ./.venv), like VS Code's interpreter picker.
         require("dap-python").setup(mason_root .. "/packages/debugpy/venv/bin/python")
 
-        -- Go: delve from Mason
-        require("dap-go").setup({ delve = { path = mason_root .. "/bin/dlv" } })
+        -- Go: delve from Mason (falls back to system dlv if installed)
+        require("dap-go").setup({ delve = { path = resolve_bin("bin/dlv", "dlv") } })
 
         -- JavaScript / TypeScript (Node): vscode-js-debug, the same debugger VS Code uses
+        local js_debug = resolve_bin("bin/js-debug-adapter", "js-debug-adapter")
         for _, adapter in ipairs({ "pwa-node", "node" }) do
           dap.adapters[adapter] = {
             type = "server",
             host = "localhost",
             port = "${port}",
-            executable = { command = mason_root .. "/bin/js-debug-adapter", args = { "${port}" } },
+            executable = { command = js_debug, args = { "${port}" } },
           }
         end
         for _, ft in ipairs({ "javascript", "typescript", "javascriptreact", "typescriptreact" }) do
@@ -184,10 +178,38 @@ return {
             },
           }
         end
+
+        -- C / C++ / Rust: codelldb
+        dap.adapters.codelldb = {
+          type = "server",
+          port = "${port}",
+          executable = {
+            command = resolve_bin("bin/codelldb", "codelldb"),
+            args = { "--port", "${port}" },
+          },
+        }
+        for _, ft in ipairs({ "c", "cpp", "rust" }) do
+          dap.configurations[ft] = {
+            {
+              name = "Launch executable",
+              type = "codelldb",
+              request = "launch",
+              program = function()
+                return vim.fn.input("Path to executable: ", vim.fn.getcwd() .. "/", "file")
+              end,
+              cwd = "${workspaceFolder}",
+              stopOnEntry = false,
+            },
+          }
+        end
       end
 
       setup_adapters()
-      ensure_mason_packages({ "debugpy", "delve", "js-debug-adapter" })
+      local packages = { "debugpy", "delve", "js-debug-adapter" }
+      if vim.tbl_contains({ "c", "cpp", "rust" }, vim.bo.filetype) then
+        packages[#packages + 1] = "codelldb"
+      end
+      ensure_mason_packages(packages)
     end,
   },
 }

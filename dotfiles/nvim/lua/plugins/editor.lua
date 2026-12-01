@@ -147,13 +147,13 @@ return {
     },
   },
 
-  -- Better Escape (Exit insert mode with jk / kj)
+  -- Better Escape (Exit insert mode with jk / kj / jj; keep terminal mode untouched)
   {
     "max397574/better-escape.nvim",
     event = "InsertEnter",
     opts = {
       timeout = 200,
-      default_mappings = true,
+      default_mappings = false,
       mappings = {
         i = {
           j = {

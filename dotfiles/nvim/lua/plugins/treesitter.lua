@@ -63,6 +63,7 @@ return {
         mason = true,
         checkhealth = true,
         prompt = true,
+        bigfile = true,
       }
 
       -- Enable native Neovim 0.12+ tree-sitter highlighting on-demand

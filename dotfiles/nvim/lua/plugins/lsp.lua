@@ -4,7 +4,6 @@ return {
     "neovim/nvim-lspconfig",
     dependencies = {
       "williamboman/mason.nvim",
-      "williamboman/mason-lspconfig.nvim",
       "hrsh7th/cmp-nvim-lsp",
     },
     event = { "BufReadPre", "BufNewFile" },
@@ -45,10 +44,16 @@ return {
           map("n", "K", vim.lsp.buf.hover, "Hover Documentation")
           map("n", "gd", vim.lsp.buf.definition, "Go to Definition")
           map("n", "gD", vim.lsp.buf.declaration, "Go to Declaration")
+          map("n", "gy", vim.lsp.buf.type_definition, "Go to Type Definition")
           map("n", "gi", vim.lsp.buf.implementation, "Go to Implementation")
           map("n", "gr", vim.lsp.buf.references, "Find References")
           map("n", "<leader>rn", vim.lsp.buf.rename, "Rename Symbol")
           map({ "n", "v" }, "<leader>ca", vim.lsp.buf.code_action, "Code Action")
+          map({ "n", "v" }, "<C-.>", vim.lsp.buf.code_action, "Code Action (VS Code Ctrl+.)")
+          map({ "i", "n" }, "<C-S-Space>", vim.lsp.buf.signature_help, "Signature Help")
+          map("i", "<C-k>", vim.lsp.buf.signature_help, "Signature Help")
+          map("n", "<leader>ci", vim.lsp.buf.incoming_calls, "Incoming Calls")
+          map("n", "<leader>co", vim.lsp.buf.outgoing_calls, "Outgoing Calls")
 
           -- VS Code function keys (Shift+F12 arrives as <F24> in some terminals).
           -- F2 / F12 are global in lua/config/keymaps.lua (with a no-LSP fallback).
@@ -62,6 +67,41 @@ return {
           -- Inlay hints (inline types / parameter names, like VS Code). Toggle: <leader>uh
           if client and client:supports_method("textDocument/inlayHint") then
             vim.lsp.inlay_hint.enable(true, { bufnr = bufnr })
+          end
+
+          -- CodeLens (inline Run/Debug/References hints). Run: <leader>cL, Toggle: <leader>uc
+          if client and client:supports_method("textDocument/codeLens") then
+            if vim.b[bufnr].codelens_enabled == nil then
+              vim.b[bufnr].codelens_enabled = true
+            end
+            if vim.lsp.codelens.enable then
+              pcall(vim.lsp.codelens.enable, vim.b[bufnr].codelens_enabled, { bufnr = bufnr })
+            else
+              local cl_group = vim.api.nvim_create_augroup("UserCodeLens_" .. bufnr, { clear = true })
+              vim.api.nvim_create_autocmd({ "BufEnter", "CursorHold", "InsertLeave" }, {
+                group = cl_group,
+                buffer = bufnr,
+                callback = function()
+                  if vim.b[bufnr].codelens_enabled ~= false then
+                    pcall(vim.lsp.codelens.refresh, { bufnr = bufnr })
+                  end
+                end,
+              })
+              pcall(vim.lsp.codelens.refresh, { bufnr = bufnr })
+            end
+            map("n", "<leader>cL", vim.lsp.codelens.run, "Run CodeLens")
+            map("n", "<leader>uc", function()
+              local on = vim.b[bufnr].codelens_enabled ~= false
+              vim.b[bufnr].codelens_enabled = not on
+              if vim.lsp.codelens.enable then
+                pcall(vim.lsp.codelens.enable, not on, { bufnr = bufnr })
+              elseif on then
+                pcall(vim.lsp.codelens.clear, nil, bufnr)
+              else
+                pcall(vim.lsp.codelens.refresh, { bufnr = bufnr })
+              end
+              vim.notify("CodeLens " .. (on and "off" or "on"), vim.log.levels.INFO)
+            end, "Toggle CodeLens")
           end
           -- Diagnostics keys ([d, ]d, <leader>d) are global, in lua/config/keymaps.lua
         end,
@@ -144,6 +184,9 @@ return {
         yamlls = {},
         dockerls = {},
         terraformls = {},
+        clangd = {},
+        rust_analyzer = {},
+        sqls = {},
       }
 
       -- Filetype to Server & Mason package mapping
@@ -164,6 +207,10 @@ return {
         yaml = { server = "yamlls", package = "yaml-language-server", bin = "yaml-language-server" },
         dockerfile = { server = "dockerls", package = "dockerfile-language-server", bin = "docker-langserver" },
         terraform = { server = "terraformls", package = "terraform-ls", bin = "terraform-ls" },
+        c = { server = "clangd", package = "clangd", bin = "clangd" },
+        cpp = { server = "clangd", package = "clangd", bin = "clangd" },
+        rust = { server = "rust_analyzer", package = "rust-analyzer", bin = "rust-analyzer" },
+        sql = { server = "sqls", package = "sqls", bin = "sqls" },
       }
 
       local enabled_servers = {}
@@ -193,9 +240,10 @@ return {
       end
 
       -- On-demand automatic installer & launcher triggered ONLY when a file is opened
-      local installing_packages = {}
-
       local function check_and_start_lsp_for_buffer(bufnr)
+        if not vim.api.nvim_buf_is_valid(bufnr) or vim.bo[bufnr].buftype ~= "" then
+          return
+        end
         local ft = vim.bo[bufnr].filetype
         local target = ft_to_server[ft]
         if not target then
@@ -208,41 +256,22 @@ return {
           return
         end
 
-        -- If not installed, auto-install via Mason in the background on-demand
-        local ok_registry, registry = pcall(require, "mason-registry")
-        if not ok_registry or not registry.has_package(target.package) then
-          return
-        end
-
-        if installing_packages[target.package] then
-          return
-        end
-
-        local pkg = registry.get_package(target.package)
-        if not pkg:is_installed() and not pkg:is_installing() then
-          installing_packages[target.package] = true
-          vim.notify(
-            string.format("Auto-installing LSP for %s (%s)...", ft, target.package),
-            vim.log.levels.INFO
-          )
-
-          pkg:install():once("closed", function()
-            installing_packages[target.package] = nil
-            vim.schedule(function()
-              if pkg:is_installed() then
-                vim.notify(
-                  string.format("✓ %s ready! Starting LSP for %s...", target.package, ft),
-                  vim.log.levels.INFO
-                )
-                enable_lsp_server(target.server)
-                -- Trigger LSP attach for current buffer
-                if vim.api.nvim_buf_is_valid(bufnr) and vim.bo[bufnr].filetype == ft then
-                  vim.cmd("silent! checktime " .. bufnr)
+        -- Auto-install via Mason on-demand (refreshes Mason registry if not cached yet)
+        require("config.mason_ensure").ensure({
+          {
+            pkg = target.package,
+            bin = target.bin,
+            label = "LSP for " .. ft,
+            on_ready = function()
+              enable_lsp_server(target.server)
+              for _, b in ipairs(vim.api.nvim_list_bufs()) do
+                if vim.api.nvim_buf_is_loaded(b) and vim.bo[b].filetype == ft then
+                  vim.api.nvim_exec_autocmds("FileType", { buffer = b })
                 end
               end
-            end)
-          end)
-        end
+            end,
+          },
+        })
       end
 
       -- Autocommand: Check & start LSP ONLY for the active file's language

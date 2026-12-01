@@ -42,10 +42,11 @@ opt.clipboard = "unnamedplus"
 opt.scrolloff = 8
 opt.sidescrolloff = 8
 
--- Persistent Undo & Files
+-- Persistent Undo, Files & Per-Project Config
 opt.undofile = true
 opt.swapfile = false
 opt.backup = false
+opt.exrc = true -- Allow trusted per-project .nvim.lua workspace settings (like .vscode/settings.json)
 
 -- Performance & responsiveness
 opt.updatetime = 200

@@ -54,6 +54,7 @@ function M.find_files_mru(opts)
   local make_entry = require("telescope.make_entry")
 
   local cwd = vim.fs.normalize(opts.cwd or vim.fn.getcwd())
+  local cwd_prefix = (cwd == "/") and "/" or (cwd .. "/")
   local seen = {}
   local results = {}
 
@@ -66,6 +67,14 @@ function M.find_files_mru(opts)
       seen[norm_path] = true
       table.insert(results, rel_path)
     end
+  end
+
+  local function rel_in_cwd(norm_path)
+    if vim.startswith(norm_path, cwd_prefix) then
+      local rel = norm_path:sub(#cwd_prefix + 1)
+      return rel ~= "" and rel or nil
+    end
+    return nil
   end
 
   local function is_valid(path)
@@ -85,11 +94,9 @@ function M.find_files_mru(opts)
     local alt_name = vim.api.nvim_buf_get_name(alt_buf)
     if alt_name ~= "" then
       local norm = vim.fs.normalize(alt_name)
-      if vim.startswith(norm, cwd) and is_valid(norm) then
-        local rel = norm:sub(#cwd + 2)
-        if rel ~= "" then
-          add_file(norm, rel)
-        end
+      local rel = rel_in_cwd(norm)
+      if rel and is_valid(norm) then
+        add_file(norm, rel)
       end
     end
   end
@@ -102,11 +109,9 @@ function M.find_files_mru(opts)
       local name = vim.api.nvim_buf_get_name(buf)
       if name ~= "" then
         local norm = vim.fs.normalize(name)
-        if vim.startswith(norm, cwd) and is_valid(norm) then
-          local rel = norm:sub(#cwd + 2)
-          if rel ~= "" then
-            add_file(norm, rel)
-          end
+        local rel = rel_in_cwd(norm)
+        if rel and is_valid(norm) then
+          add_file(norm, rel)
         end
       end
     end
@@ -115,18 +120,16 @@ function M.find_files_mru(opts)
   -- 3. Oldfiles in cwd (persisted MRU from vim.v.oldfiles)
   for _, file in ipairs(vim.v.oldfiles or {}) do
     local norm = vim.fs.normalize(file)
-    if norm ~= norm_current_file and vim.startswith(norm, cwd) and is_valid(norm) then
-      local rel = norm:sub(#cwd + 2)
-      if rel ~= "" then
-        add_file(norm, rel)
-      end
+    local rel = rel_in_cwd(norm)
+    if norm ~= norm_current_file and rel and is_valid(norm) then
+      add_file(norm, rel)
     end
   end
 
   -- 4. Current buffer file (placed at end of recent files so it's searchable but not first)
-  if norm_current_file and vim.startswith(norm_current_file, cwd) and is_valid(norm_current_file) then
-    local rel = norm_current_file:sub(#cwd + 2)
-    if rel ~= "" then
+  if norm_current_file then
+    local rel = rel_in_cwd(norm_current_file)
+    if rel and is_valid(norm_current_file) then
       add_file(norm_current_file, rel)
     end
   end

@@ -65,6 +65,7 @@ return {
       local function mru_val()
         local oldfiles = vim.v.oldfiles or {}
         local cwd = vim.fs.normalize(vim.fn.getcwd())
+        local cwd_prefix = (cwd == "/") and "/" or (cwd .. "/")
         local devicons_ok, devicons = pcall(require, "nvim-web-devicons")
 
         local workspace_files = {}
@@ -78,7 +79,7 @@ return {
           then
             local norm_file = vim.fs.normalize(file)
             -- Check if file belongs to the current workspace folder structure
-            if norm_file:sub(1, #cwd) == cwd and norm_file ~= cwd then
+            if vim.startswith(norm_file, cwd_prefix) then
               table.insert(workspace_files, file)
             else
               table.insert(global_files, file)
@@ -94,9 +95,10 @@ return {
         for _, file in ipairs(target_files) do
           if #buttons >= 5 then break end
 
+          local norm_file = vim.fs.normalize(file)
           local display = file
-          if file:sub(1, #cwd) == cwd then
-            display = file:sub(#cwd + 2)
+          if vim.startswith(norm_file, cwd_prefix) then
+            display = norm_file:sub(#cwd_prefix + 1)
           else
             display = vim.fn.fnamemodify(file, ":~")
           end
@@ -274,6 +276,16 @@ return {
             local alt = vim.fn.bufnr("#")
             if alt > 0 and vim.api.nvim_buf_is_valid(alt) and vim.bo[alt].buflisted then
               vim.cmd("buffer #")
+              return
+            end
+            local bufs = vim.tbl_filter(function(b)
+              return vim.api.nvim_buf_is_valid(b)
+                and vim.bo[b].buflisted
+                and vim.bo[b].filetype ~= "alpha"
+                and vim.bo[b].buftype == ""
+            end, vim.api.nvim_list_bufs())
+            if #bufs > 0 then
+              vim.api.nvim_set_current_buf(bufs[1])
             end
           end, { buffer = event.buf, silent = true, desc = "Return to previous file" })
         end,

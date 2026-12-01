@@ -24,7 +24,9 @@ A fast, robust, low-maintenance Neovim configuration built for day-to-day softwa
 | <kbd>Ctrl+/</kbd> | Toggle line comment (Normal, Insert, Visual — selection is kept) |
 | <kbd>Tab</kbd> / <kbd>Shift+Tab</kbd> | Indent / Outdent selected lines (Visual mode) |
 | <kbd>Ctrl+c</kbd> / <kbd>Ctrl+v</kbd> | Copy selection (or current line in Insert mode) / Paste from system clipboard |
-| <kbd>j</kbd><kbd>k</kbd> or <kbd>k</kbd><kbd>j</kbd> | Quick exit from Insert mode to Normal mode |
+| <kbd>j</kbd><kbd>k</kbd>, <kbd>k</kbd><kbd>j</kbd>, or <kbd>j</kbd><kbd>j</kbd> | Quick exit from Insert mode to Normal mode |
+| <kbd>Ctrl+h/j/k/l</kbd> | Navigate between window splits |
+| `<leader>sv` / `<leader>sh` / `<leader>se` / `<leader>sx` | Split vertically / horizontally / equalize splits / close split |
 
 ### Search & Navigation
 | Keymap | Action |
@@ -57,15 +59,20 @@ A fast, robust, low-maintenance Neovim configuration built for day-to-day softwa
 | Keymap | Action |
 | --- | --- |
 | <kbd>F12</kbd> or `gd` | Go to Definition (without a language server: Vim's local `gd`) |
+| `gy` | Go to Type Definition |
 | <kbd>Shift+F12</kbd> or `gr` | Find All References |
 | <kbd>Ctrl+F12</kbd> or `gi` | Go to Implementation |
 | <kbd>F2</kbd> or `<leader>rn` | Rename Symbol (F2 without a language server: rename the word everywhere in the file) |
-| `<leader>ca` | Code Action (VS Code <kbd>Ctrl+.</kbd>) |
+| `<leader>ca` or <kbd>Ctrl+.</kbd> | Code Action (`Ctrl+.` works in terminals supporting CSI u / Kitty protocol) |
 | <kbd>K</kbd> | Hover documentation |
+| <kbd>Ctrl+Shift+Space</kbd> or Insert <kbd>Ctrl+k</kbd> | Signature Help (function parameter hints) |
 | `[d` / `]d` | Previous / Next diagnostic (opens the diagnostic popup) |
 | `<leader>d` | Line diagnostics popup |
-| `<leader>fo` | Go to Symbol in file (VS Code <kbd>Ctrl+Shift+O</kbd>) |
+| `<leader>fo` / `<leader>cs` | Go to Symbol in file (Telescope) / Outline sidebar (Trouble) |
 | `<leader>fw` | Go to Symbol in workspace (VS Code <kbd>Ctrl+T</kbd>) |
+| `<leader>cl` | LSP References / Definitions panel (Trouble) |
+| `<leader>ci` / `<leader>co` | Incoming / Outgoing Call Hierarchy |
+| `<leader>cL` / `<leader>uc` | Run CodeLens / Toggle CodeLens |
 | `<leader>uh` | Toggle inlay hints (inline types / parameter names; on by default where the server supports them — Lua, Go, TS/JS. Python's `pyright` does not send them) |
 | `]]` / `[[` | Next / previous use of the symbol under the cursor (every use is highlighted automatically, like VS Code) |
 | `<leader>cR` | Rename / move the current file and update the imports that point to it |
@@ -82,7 +89,7 @@ Syntax-aware folds (tree-sitter), all open when a file loads. A `▾` / `▸` ma
 | `zM` / `zR` | Fold / unfold everything |
 
 ### Debugging (VS Code Run & Debug)
-`nvim-dap` + `nvim-dap-ui`. Python (debugpy), Go (delve) and JavaScript/TypeScript on Node (vscode-js-debug) work out of the box. The debug panels (variables, watches, call stack, breakpoints, console) open when a session starts and close when it ends, and variable values are shown inline while stepping.
+`nvim-dap` + `nvim-dap-ui`. Python (debugpy), Go (delve), JavaScript/TypeScript on Node (vscode-js-debug), and C/C++/Rust (codelldb, installed on-demand) work out of the box. The debug panels (variables, watches, call stack, breakpoints, console) open when a session starts and close when it ends, and variable values are shown inline while stepping.
 
 - **Adapters**: installed in the background through Mason the first time the debugger loads (first <kbd>F5</kbd> / <kbd>F9</kbd>); a notification confirms when each one is ready.
 - **Launch configs**: <kbd>F5</kbd> offers the built-in configs per language (e.g. *Launch file*, *Debug test*, *Attach*). A project's `.vscode/launch.json` is read automatically, so existing VS Code configs work as-is.
@@ -144,6 +151,7 @@ Renaming (<kbd>F2</kbd> / `r`) or moving (`x` cut + `p` paste) a file in the tre
 | <kbd>Ctrl+\</kbd> or `<leader>tt` | **Floating Terminal**: Quick popup terminal (stand-in for VS Code <kbd>Ctrl+`</kbd>, which most terminals can't send). <kbd>Esc</kbd><kbd>Esc</kbd> inside it enters Normal mode |
 | `<leader>pj` | **Pretty JSON**: Formats JSON buffer with `jq` / Python / LSP |
 | `<leader>cf` or `<leader>fm` | Format document (via `conform.nvim` / LSP) |
+| `<leader>uf` | Toggle format-on-save |
 | `<leader>gg` or `<leader>lg` | Open **LazyGit** floating window |
 | `]t` / `[t` | Next / Previous **TODO / FIX / NOTE** comment |
 | `<leader>st` | Search all project **TODOs** with Telescope |
@@ -152,11 +160,11 @@ Renaming (<kbd>F2</kbd> / `r`) or moving (`x` cut + `p` paste) a file in the tre
 | `<leader>ut` | Toggle Sticky Scroll header on/off |
 | `<leader>mm` or `<leader>um` | **Toggle Minimap**: Show/hide right-side code minimap (`:MinimapToggle`) |
 | `<leader>mf` | **Focus Minimap**: Browse inside the preview bar (<kbd>Enter</kbd> to jump, <kbd>Esc</kbd> to return) |
-| `<leader>qs` | **Restore Session** for current folder |
+| `<leader>qs` / `<leader>qd` | **Restore Session** for current folder / **Don't Save** current session |
 | `<leader>ql` | **Restore Last Session** |
 | `<leader>p` or `<leader>P` | **Paste image** from clipboard (Markdown / text buffers only; auto-saved to `assets/images/`) |
 | `<leader>mp` | Toggle Markdown browser preview |
-| `<leader>xx` | Toggle Trouble diagnostics panel |
+| `<leader>xx` / `<leader>xX` | Toggle Trouble workspace diagnostics / buffer diagnostics |
 | `[b` / `]b` | Previous / Next buffer tab |
 | `<leader>1`..`<leader>9` | Jump directly to buffer tab 1-9 |
 | `<leader>bd` | Close current buffer (keeps the window layout) |
@@ -170,8 +178,10 @@ Renaming (<kbd>F2</kbd> / `r`) or moving (`x` cut + `p` paste) a file in the tre
 | `<leader>gg` or `<leader>lg` | Open **LazyGit** floating window |
 | `]c` / `[c` | Jump to next / previous Git hunk |
 | `<leader>hp` | Preview Git hunk diff inline |
-| `<leader>hs` | Stage Git hunk |
+| `<leader>hs` / `<leader>hr` | Stage / Reset Git hunk |
+| `<leader>hd` | Diff current buffer (`gitsigns diffthis`) |
 | `<leader>gb` | Toggle Git line blame |
+| `<leader>gs` / `<leader>gB` / `<leader>gc` | Telescope Git status / branches / commits |
 | `<leader>gd` | Toggle **Diff View**: side-by-side diff of all changes (`diffview.nvim`; also a 3-way merge view during merges) |
 | `<leader>gf` / `<leader>gF` | **File history** of current file / whole repo |
 | `co` / `ct` / `cb` / `c0` | **Merge conflict**: accept Current / Incoming / Both / None (only in files with conflict markers; Neovim must be opened at the repo root) |
@@ -205,9 +215,9 @@ A terminal can't send every key combination VS Code uses. What to know:
 - **Fuzzy Finder**: `telescope.nvim`
 - **Find & Replace**: `MagicDuck/grug-far.nvim` (project-wide find & replace with live diff) + `AckslD/muren.nvim` (interactive multi-line regex replace)
 - **Multi-Cursor**: `jake-stewart/multicursor.nvim` (VS Code-style multi-line editing, matching words, vertical cursors)
-- **LSP**: On-demand auto-installer and launcher per filetype
-- **Linting**: `nvim-lint` (runs the first installed linter per filetype — e.g. `ruff` before `flake8`, `eslint_d` before `eslint` incl. `node_modules/.bin` — on open, save, and buffer enter)
-- **Formatting**: `conform.nvim` (format-on-save + Pretty JSON)
+- **LSP**: On-demand auto-installer and launcher per filetype (Python, TS/JS, Go, Lua, Bash, HTML/CSS, JSON, YAML, Docker, Terraform, C/C++, Rust, SQL) + CodeLens + Call Hierarchy
+- **Linting**: `nvim-lint` (runs the first installed linter per filetype — e.g. `ruff` before `flake8`, `eslint_d` before `eslint` incl. `node_modules/.bin` — on open, save, and buffer enter, with on-demand Mason install)
+- **Formatting**: `conform.nvim` (format-on-save with `<leader>uf` toggle, on-demand Mason install + Pretty JSON)
 - **Syntax Highlighting**: `nvim-treesitter` (pinned to modern `main` branch for Neovim 0.12+)
 - **Autocompletion**: `nvim-cmp` (LSP, path autocomplete, snippets, buffer). First suggestion is pre-selected; <kbd>Enter</kbd> / <kbd>Tab</kbd> accept it, like VS Code
 - **Git**: `gitsigns.nvim`, `lazygit.nvim`, `vim-fugitive`, `diffview.nvim` (side-by-side diff & history), `git-conflict.nvim` (accept current / incoming / both)

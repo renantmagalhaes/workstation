@@ -350,6 +350,9 @@ map("n", "<leader>fb", "<cmd>Telescope buffers<CR>", { desc = "Find open buffers
 map("n", "<leader>fr", "<cmd>Telescope oldfiles cwd_only=true<CR>", { desc = "Recent files (Workspace)", silent = true })
 map("n", "<leader>fR", "<cmd>Telescope oldfiles<CR>", { desc = "Recent files (Global)", silent = true })
 map("n", "<leader>fh", "<cmd>Telescope help_tags<CR>", { desc = "Help tags", silent = true })
+map("n", "<leader>gs", "<cmd>Telescope git_status<CR>", { desc = "Git status (changed files)", silent = true })
+map("n", "<leader>gB", "<cmd>Telescope git_branches<CR>", { desc = "Git branches", silent = true })
+map("n", "<leader>gc", "<cmd>Telescope git_commits<CR>", { desc = "Git commits", silent = true })
 
 -- Go to Symbol (VS Code Ctrl+Shift+O in the file, Ctrl+T in the workspace; terminals can't send
 -- Ctrl+Shift+O, and Ctrl+T stays Vim's "jump back" after F12)
@@ -404,25 +407,98 @@ map("n", "<Esc>", "<cmd>nohlsearch<CR>", { silent = true })
 
 -- Clipboard copy & paste
 map("i", "<C-c>", '<cmd>normal! "+yy<CR>', { desc = "Copy line (stay in insert mode)", silent = true })
-map("i", "<C-v>", "<C-r>+", { desc = "Paste in insert mode", silent = true })
+-- <C-r><C-o>+ inserts literally without triggering autoindent or autopairs on multi-line pastes
+map("i", "<C-v>", "<C-r><C-o>+", { desc = "Paste in insert mode", silent = true })
 map("x", "<C-c>", '"+y', { desc = "Copy selection", silent = true })
 -- Visual-mode `P` replaces the selection without clobbering the register (also correct at end of line)
 map("x", "<C-v>", '"+P', { desc = "Paste replacing selection", silent = true })
 
--- Move lines up/down (VS Code Alt+Up / Alt+Down; Alt+j / Alt+k also work) in every mode
+-- Move lines up/down (VS Code Alt+Up / Alt+Down; Alt+j / Alt+k also work) in every mode,
+-- clamped at buffer boundaries so pressing at line 1 or EOF never raises E16.
+local function move_line_normal(dir)
+  local lnum = vim.api.nvim_win_get_cursor(0)[1]
+  local last = vim.api.nvim_buf_line_count(0)
+  local count = vim.v.count1
+  if dir > 0 then
+    local target = math.min(last, lnum + count)
+    if target == lnum then
+      return
+    end
+    vim.cmd(("silent %dmove %d"):format(lnum, target))
+  else
+    local target = math.max(0, lnum - count - 1)
+    if lnum <= 1 then
+      return
+    end
+    vim.cmd(("silent %dmove %d"):format(lnum, target))
+  end
+  vim.cmd("silent normal! ==")
+end
+
+local function move_line_insert(dir)
+  local pos = vim.api.nvim_win_get_cursor(0)
+  local lnum, col = pos[1], pos[2]
+  local last = vim.api.nvim_buf_line_count(0)
+  if (dir < 0 and lnum <= 1) or (dir > 0 and lnum >= last) then
+    return
+  end
+  local before = vim.api.nvim_get_current_line()
+  local indent_before = #before:match("^%s*")
+  vim.cmd(("silent %dmove %d"):format(lnum, dir > 0 and (lnum + 1) or (lnum - 2)))
+  vim.cmd("silent normal! ==")
+  local new_lnum = vim.api.nvim_win_get_cursor(0)[1]
+  local after = vim.api.nvim_get_current_line()
+  local indent_after = #after:match("^%s*")
+  local new_col = math.max(0, math.min(#after, col + (indent_after - indent_before)))
+  vim.api.nvim_win_set_cursor(0, { new_lnum, new_col })
+end
+
+local function move_selection(dir)
+  local count = vim.v.count1
+  local start_line = vim.fn.line("'<")
+  local end_line = vim.fn.line("'>")
+  local last = vim.api.nvim_buf_line_count(0)
+  if dir > 0 then
+    local target = math.min(last, end_line + count)
+    if target > end_line then
+      vim.cmd(("silent '<,'>move %d"):format(target))
+    end
+  else
+    local target = math.max(0, start_line - count - 1)
+    if start_line > 1 then
+      vim.cmd(("silent '<,'>move %d"):format(target))
+    end
+  end
+  vim.cmd("silent normal! gv=gv")
+end
+
 for _, keys in ipairs({ { "<A-j>", "<A-k>" }, { "<A-Down>", "<A-Up>" } }) do
   local down, up = keys[1], keys[2]
-  map("n", down, "<cmd>execute 'move .+' . v:count1<CR>==", { desc = "Move line down", silent = true })
-  map("n", up, "<cmd>execute 'move .-' . (v:count1 + 1)<CR>==", { desc = "Move line up", silent = true })
-  map("i", down, "<Esc><cmd>move .+1<CR>==gi", { desc = "Move line down", silent = true })
-  map("i", up, "<Esc><cmd>move .-2<CR>==gi", { desc = "Move line up", silent = true })
-  map("x", down, ":<C-u>execute \"'<,'>move '>+\" . v:count1<CR>gv=gv", { desc = "Move selection down", silent = true })
-  map("x", up, ":<C-u>execute \"'<,'>move '<-\" . (v:count1 + 1)<CR>gv=gv", { desc = "Move selection up", silent = true })
+  map("n", down, function() move_line_normal(1) end, { desc = "Move line down", silent = true })
+  map("n", up, function() move_line_normal(-1) end, { desc = "Move line up", silent = true })
+  map("i", down, function() move_line_insert(1) end, { desc = "Move line down", silent = true })
+  map("i", up, function() move_line_insert(-1) end, { desc = "Move line up", silent = true })
+  map("x", down, function()
+    vim.api.nvim_feedkeys(vim.api.nvim_replace_termcodes("<Esc>", true, false, true), "nx", false)
+    move_selection(1)
+  end, { desc = "Move selection down", silent = true })
+  map("x", up, function()
+    vim.api.nvim_feedkeys(vim.api.nvim_replace_termcodes("<Esc>", true, false, true), "nx", false)
+    move_selection(-1)
+  end, { desc = "Move selection up", silent = true })
 end
 
 -- Toggle line comment (VS Code Ctrl+/). Terminals send Ctrl+/ as <C-_>, so map both.
-local function comment_line()
+local function comment_line_normal()
   require("Comment.api").toggle.linewise.current()
+end
+local function comment_line_insert()
+  local pos = vim.api.nvim_win_get_cursor(0)
+  local len_before = #vim.api.nvim_get_current_line()
+  require("Comment.api").toggle.linewise.current()
+  local line_after = vim.api.nvim_get_current_line()
+  local new_col = math.max(0, math.min(#line_after, pos[2] + (#line_after - len_before)))
+  vim.api.nvim_win_set_cursor(0, { pos[1], new_col })
 end
 local function comment_selection()
   vim.api.nvim_feedkeys(vim.api.nvim_replace_termcodes("<Esc>", true, false, true), "nx", false)
@@ -430,7 +506,8 @@ local function comment_selection()
   vim.cmd("normal! gv") -- keep the selection, like VS Code
 end
 for _, lhs in ipairs({ "<C-/>", "<C-_>" }) do
-  map({ "n", "i" }, lhs, comment_line, { desc = "Toggle comment", silent = true })
+  map("n", lhs, comment_line_normal, { desc = "Toggle comment", silent = true })
+  map("i", lhs, comment_line_insert, { desc = "Toggle comment", silent = true })
   map("x", lhs, comment_selection, { desc = "Toggle comment", silent = true })
 end
 

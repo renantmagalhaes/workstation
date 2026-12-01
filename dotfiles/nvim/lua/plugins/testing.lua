@@ -18,7 +18,7 @@ local function nt(path, arg)
 end
 
 local function current_file()
-  return vim.fn.expand("%")
+  return vim.fn.expand("%:p")
 end
 
 return {

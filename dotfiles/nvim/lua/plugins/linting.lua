@@ -47,17 +47,43 @@ return {
         return type(cmd) == "string" and cmd or nil
       end
 
-      -- Run the first installed linter for the current buffer's filetype
+      local linter_mason_pkg = {
+        ruff = "ruff",
+        eslint_d = "eslint_d",
+        shellcheck = "shellcheck",
+        jsonlint = "jsonlint",
+        yamllint = "yamllint",
+        hadolint = "hadolint",
+        markdownlint = "markdownlint",
+      }
+
+      -- Run the first installed linter for the current buffer's filetype, or auto-install the primary one
       local function safe_lint()
         if vim.bo.buftype ~= "" then
           return
         end
-        for _, name in ipairs(lint.linters_by_ft[vim.bo.filetype] or {}) do
+        local candidates = lint.linters_by_ft[vim.bo.filetype] or {}
+        if #candidates == 0 then
+          return
+        end
+        for _, name in ipairs(candidates) do
           local cmd = linter_cmd(name)
           if cmd and vim.fn.executable(cmd) == 1 then
             pcall(lint.try_lint, name)
             return
           end
+        end
+        local primary = candidates[1]
+        local pkg = linter_mason_pkg[primary]
+        if pkg then
+          require("config.mason_ensure").ensure({
+            {
+              pkg = pkg,
+              bin = linter_cmd(primary) or primary,
+              label = "linter",
+              on_ready = safe_lint,
+            },
+          })
         end
       end
 

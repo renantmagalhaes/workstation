@@ -23,6 +23,16 @@ return {
         ["grug-far"] = true,
         minimap_spacer = true,
         bigfile = true, -- snacks bigfile: rendering a multi-MB file into the minimap would freeze
+        dapui_scopes = true,
+        dapui_breakpoints = true,
+        dapui_stacks = true,
+        dapui_watches = true,
+        dapui_console = true,
+        ["dap-repl"] = true,
+        ["neotest-summary"] = true,
+        ["neotest-output-panel"] = true,
+        DiffviewFiles = true,
+        DiffviewFileHistory = true,
       }
 
       local function is_file_buf(buf)
@@ -64,22 +74,47 @@ return {
         },
       })
 
-      -- Manage dedicated right spacer to limit editor width and keep text from going behind minimap
-      local spacer_win = nil
+      -- Manage dedicated right spacer per tabpage to limit editor width and keep text from going behind minimap
+      local spacer_wins = {}
       local spacer_buf = nil
       local is_busy = false
 
-      local function is_spacer_open()
-        return spacer_win ~= nil and vim.api.nvim_win_is_valid(spacer_win)
+      local function current_spacer(tab)
+        tab = tab or vim.api.nvim_get_current_tabpage()
+        local w = spacer_wins[tab]
+        if w ~= nil and vim.api.nvim_win_is_valid(w) and vim.api.nvim_win_get_tabpage(w) == tab then
+          return w
+        end
+        spacer_wins[tab] = nil
+        return nil
       end
 
-      local function close_spacer()
-        if is_spacer_open() and not is_busy then
-          is_busy = true
-          local w = spacer_win
-          spacer_win = nil
+      local function is_spacer_open(tab)
+        return current_spacer(tab) ~= nil
+      end
+
+      local function close_spacer(tab)
+        local w = current_spacer(tab)
+        if not w or is_busy then
+          return
+        end
+        is_busy = true
+        tab = tab or vim.api.nvim_get_current_tabpage()
+        spacer_wins[tab] = nil
+        if #vim.api.nvim_list_wins() > 1 then
           pcall(vim.api.nvim_win_close, w, true)
-          is_busy = false
+        elseif vim.api.nvim_win_is_valid(w) then
+          -- Last window in Neovim (e.g. closed last file with :close): replace with an empty editable buffer
+          vim.api.nvim_win_call(w, function()
+            vim.cmd("enew")
+          end)
+        end
+        is_busy = false
+      end
+
+      local function close_all_spacers()
+        for tab, _ in pairs(vim.deepcopy(spacer_wins)) do
+          close_spacer(tab)
         end
       end
 
@@ -88,6 +123,7 @@ return {
           return
         end
         is_busy = true
+        local tab = vim.api.nvim_get_current_tabpage()
         local cur_win = vim.api.nvim_get_current_win()
 
         if spacer_buf == nil or not vim.api.nvim_buf_is_valid(spacer_buf) then
@@ -101,15 +137,16 @@ return {
         end
 
         vim.cmd("botright vertical 16split")
-        spacer_win = vim.api.nvim_get_current_win()
-        vim.api.nvim_win_set_buf(spacer_win, spacer_buf)
-        vim.api.nvim_set_option_value("winfixwidth", true, { win = spacer_win })
-        vim.api.nvim_set_option_value("number", false, { win = spacer_win })
-        vim.api.nvim_set_option_value("relativenumber", false, { win = spacer_win })
-        vim.api.nvim_set_option_value("foldcolumn", "0", { win = spacer_win })
-        vim.api.nvim_set_option_value("signcolumn", "no", { win = spacer_win })
-        vim.api.nvim_set_option_value("statuscolumn", "", { win = spacer_win })
-        vim.api.nvim_set_option_value("winhighlight", "Normal:Normal,NormalNC:Normal", { win = spacer_win })
+        local w = vim.api.nvim_get_current_win()
+        spacer_wins[tab] = w
+        vim.api.nvim_win_set_buf(w, spacer_buf)
+        vim.api.nvim_set_option_value("winfixwidth", true, { win = w })
+        vim.api.nvim_set_option_value("number", false, { win = w })
+        vim.api.nvim_set_option_value("relativenumber", false, { win = w })
+        vim.api.nvim_set_option_value("foldcolumn", "0", { win = w })
+        vim.api.nvim_set_option_value("signcolumn", "no", { win = w })
+        vim.api.nvim_set_option_value("statuscolumn", "", { win = w })
+        vim.api.nvim_set_option_value("winhighlight", "Normal:Normal,NormalNC:Normal", { win = w })
 
         if vim.api.nvim_win_is_valid(cur_win) then
           vim.api.nvim_set_current_win(cur_win)
@@ -122,8 +159,9 @@ return {
 
       -- Does the current tabpage still show at least one real file in a regular split?
       local function has_file_window()
+        local sp = current_spacer()
         for _, win in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
-          if win ~= spacer_win and vim.api.nvim_win_get_config(win).relative == "" then
+          if win ~= sp and vim.api.nvim_win_get_config(win).relative == "" then
             if is_file_buf(vim.api.nvim_win_get_buf(win)) then
               return true
             end
@@ -147,10 +185,11 @@ return {
 
         if has_file_window() and vim.o.columns > 80 then
           open_spacer()
+          local sp = current_spacer()
           -- Closing side panels (debug UI, test explorer, quickfix) hands their space to the
           -- spacer despite 'winfixwidth'; give it back to the editor
-          if is_spacer_open() and vim.api.nvim_win_get_width(spacer_win) ~= 16 then
-            pcall(vim.api.nvim_win_set_width, spacer_win, 16)
+          if sp and vim.api.nvim_win_get_width(sp) ~= 16 then
+            pcall(vim.api.nvim_win_set_width, sp, 16)
           end
           vim.schedule(function()
             pcall(map.open)
@@ -161,20 +200,21 @@ return {
         end
       end
 
-      -- Autocommands for opening and closing on buffer/window navigation
+      -- Autocommands for opening and closing on buffer/window/tab navigation
       local augroup = vim.api.nvim_create_augroup("MiniMapManager", { clear = true })
-      vim.api.nvim_create_autocmd({ "BufEnter", "WinEnter", "WinClosed" }, {
+      vim.api.nvim_create_autocmd({ "BufEnter", "WinEnter", "WinClosed", "TabEnter" }, {
         group = augroup,
         callback = function()
           if is_busy then
             return
           end
           -- Ignore event if it occurred in the spacer window
-          if is_spacer_open() and vim.api.nvim_get_current_win() == spacer_win then
+          local sp = current_spacer()
+          if sp and vim.api.nvim_get_current_win() == sp then
             local normal_wins = 0
             for _, win in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
               local cfg = vim.api.nvim_win_get_config(win)
-              if cfg.relative == "" and win ~= spacer_win then
+              if cfg.relative == "" and win ~= sp then
                 normal_wins = normal_wins + 1
               end
             end
@@ -182,6 +222,7 @@ return {
               vim.cmd("wincmd p")
             else
               close_spacer()
+              map.close()
             end
             return
           end
@@ -190,20 +231,33 @@ return {
         end,
       })
 
-      -- Keep spacer at 16 columns when terminal is resized
-      vim.api.nvim_create_autocmd("VimResized", {
+      -- Prune closed tabpages from spacer_wins
+      vim.api.nvim_create_autocmd("TabClosed", {
         group = augroup,
         callback = function()
-          if is_spacer_open() then
-            pcall(vim.api.nvim_win_set_width, spacer_win, 16)
+          for tab, w in pairs(spacer_wins) do
+            if not vim.api.nvim_win_is_valid(w) then
+              spacer_wins[tab] = nil
+            end
           end
         end,
       })
 
-      -- Clean up spacer before quitting to prevent lingering window
+      -- Keep spacer at 16 columns when terminal is resized
+      vim.api.nvim_create_autocmd("VimResized", {
+        group = augroup,
+        callback = function()
+          local sp = current_spacer()
+          if sp then
+            pcall(vim.api.nvim_win_set_width, sp, 16)
+          end
+        end,
+      })
+
+      -- Clean up spacers before quitting to prevent lingering window
       vim.api.nvim_create_autocmd("QuitPre", {
         group = augroup,
-        callback = close_spacer,
+        callback = close_all_spacers,
       })
 
       -- Smart toggle function that bounds editor width when ON and restores full width when OFF
