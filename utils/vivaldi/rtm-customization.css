@@ -272,6 +272,25 @@ button.vivaldi .expand-arrow {
   display: none !important;
 }
 
+/* Restore tab and workspace titles when expanded on hover (overrides Vivaldi's narrow-width hiding) */
+#browser.tabs-left #tabs-tabbar-container:hover .tab .title {
+  display: block !important;
+  flex: 1 1 auto !important;
+  width: auto !important;
+  min-width: 0 !important;
+  max-width: none !important;
+  opacity: 1 !important;
+  visibility: visible !important;
+}
+
+#browser.tabs-left #tabs-tabbar-container:hover .button-toolbar.workspace-popup.tabbar-workspace-button .button-title {
+  display: block !important;
+  width: auto !important;
+  max-width: none !important;
+  opacity: 1 !important;
+  visibility: visible !important;
+}
+
 /* Favicon button styling when collapsed - covers ~90% of the space */
 #browser.tabs-left #tabs-tabbar-container:not(:hover) .tab .favicon {
   background-color: var(--colorTabBar, rgba(255, 255, 255, 0.1)) !important;
