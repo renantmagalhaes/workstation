@@ -342,6 +342,7 @@ Singleton {
         { key: "Alt + Tab", title: "Focus Other Monitor", desc: "Switch focus to adjacent monitor", category: "Navigation" },
         { key: "Super + L", title: "Lock Screen", desc: "Lock current session", category: "Session" },
         { key: "Print", title: "Screenshot Selection", desc: "Capture area with grim & swappy", category: "Utility" },
+        { key: "Ctrl + Print", title: "Screenshot Window", desc: "Capture window under cursor with grim & swappy", category: "Utility" },
         { key: "Super + V", title: "Clipboard Menu", desc: "Open CopyQ / clipboard history", category: "Utility" },
         { key: "Super + T", title: "Toggle Floating", desc: "Float or tile active window", category: "Window" },
         { key: "Super + M", title: "Switch Proportion", desc: "Cycle window size preset", category: "Layout" },
