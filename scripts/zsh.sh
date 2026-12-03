@@ -1,76 +1,79 @@
-# Get current folder
-FOLDER_LOCATION=$(pwd)
+#!/bin/bash
+set -e
 
-#verify zsh
+REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+
+# Verify zsh
 type zsh >/dev/null 2>&1 || {
-	echo >&2 "Install zsh before run this script "
+	echo >&2 "Install zsh before running this script"
 	exit 1
 }
 
-#verify curl
+# Verify curl
 type curl >/dev/null 2>&1 || {
-	echo >&2 "Install zsh before run this script "
+	echo >&2 "Install curl before running this script"
 	exit 1
 }
 
-#install oh-my-zsh
-# sh -c "$(curl -fsSL https://raw.github.com/ohmyzsh/ohmyzsh/master/tools/install.sh)"
-wget https://raw.github.com/ohmyzsh/ohmyzsh/master/tools/install.sh -O /tmp/zsh.sh
-sed -i 's/exec\ zsh\ \-l//g' /tmp/zsh.sh
-chmod +x /tmp/zsh.sh
-sh -c '/tmp/zsh.sh'
-
-# Install OMP - Oh my Posh
-curl -s https://ohmyposh.dev/install.sh | bash -s
-
-# zsh config
-ln -s -f $PWD/dotfiles/zsh/zshrc ~/.zshrc
-ln -s -f $PWD/dotfiles/zsh/zsh-files ~/.zsh
-
-# omp config
-ln -s -f $PWD/dotfiles/zsh/omp ~/.config/
-
-#lsd config
-mkdir -p ~/.config/lsd/
-ln -s -f $PWD/dotfiles/zsh/lsd-config.yaml ~/.config/lsd/config.yaml
-ln -s -f $PWD/dotfiles/zsh/colors.yaml ~/.config/lsd/colors.yaml
-
-#install plugins
-##zsh-syntax-highlighting.zsh
-git clone https://github.com/zsh-users/zsh-syntax-highlighting.git ${ZSH_CUSTOM:-~/.oh-my-zsh/custom}/plugins/zsh-syntax-highlighting
-
-##zsh-autosuggestions
-git clone https://github.com/zsh-users/zsh-autosuggestions ${ZSH_CUSTOM:-~/.oh-my-zsh/custom}/plugins/zsh-autosuggestions
-
-##zsh-completions
-git clone https://github.com/zsh-users/zsh-completions ${ZSH_CUSTOM:-~/.oh-my-zsh/custom}/plugins/zsh-completions
-
-##zsh-autopair
-git clone https://github.com/hlissner/zsh-autopair ${ZSH_CUSTOM:-~/.oh-my-zsh/custom}/plugins/zsh-autopair
-
-autoload -U compinit && compinit
-
-## fzf-tab
-git clone https://github.com/Aloxaf/fzf-tab ${ZSH_CUSTOM:-~/.oh-my-zsh/custom}/plugins/fzf-tab
-
-## zsh-defer: defer non-critical startup work after the first prompt
-ZSH_DEFER_DIR="${ZSH_CUSTOM:-$HOME/.oh-my-zsh/custom}/plugins/zsh-defer"
-if [ -d "$ZSH_DEFER_DIR/.git" ]; then
-	git -C "$ZSH_DEFER_DIR" pull --ff-only
-elif [ ! -e "$ZSH_DEFER_DIR" ]; then
-	git clone https://github.com/romkatv/zsh-defer.git "$ZSH_DEFER_DIR"
-else
-	echo "zsh-defer target exists but is not a Git checkout: $ZSH_DEFER_DIR" >&2
+# Install Oh My Zsh if not already present
+if [ ! -d "$HOME/.oh-my-zsh" ]; then
+	wget https://raw.github.com/ohmyzsh/ohmyzsh/master/tools/install.sh -O /tmp/zsh.sh
+	sed -i 's/exec zsh -l//g' /tmp/zsh.sh
+	chmod +x /tmp/zsh.sh
+	sh -c '/tmp/zsh.sh' --unattended || true
+	rm -f /tmp/zsh.sh
 fi
 
-#fix fzf
-export PATH=$PATH:/home/linuxbrew/.linuxbrew/bin/
-brew install fzf
-# To install useful key bindings and fuzzy completion:
-$(brew --prefix)/opt/fzf/install
+# Install Oh My Posh
+curl -s https://ohmyposh.dev/install.sh | bash -s
 
-#set zsh as default shell
-echo "To set zsh as default shell run sudo chsh -s $(which zsh)"
+# Link zsh config
+ln -sfn "$REPO_DIR/dotfiles/zsh/zshrc" "$HOME/.zshrc"
+rm -rf "$HOME/.zsh"
+ln -sfn "$REPO_DIR/dotfiles/zsh/zsh-files" "$HOME/.zsh"
 
-# Return original path
-cd $FOLDER_LOCATION
+# Link omp config
+mkdir -p "$HOME/.config"
+rm -rf "$HOME/.config/omp"
+ln -sfn "$REPO_DIR/dotfiles/zsh/omp" "$HOME/.config/omp"
+
+# Link lsd config
+mkdir -p "$HOME/.config/lsd"
+ln -sfn "$REPO_DIR/dotfiles/zsh/lsd-config.yaml" "$HOME/.config/lsd/config.yaml"
+ln -sfn "$REPO_DIR/dotfiles/zsh/colors.yaml" "$HOME/.config/lsd/colors.yaml"
+
+# Install Zsh plugins
+ZSH_CUSTOM="${ZSH_CUSTOM:-$HOME/.oh-my-zsh/custom}"
+mkdir -p "$ZSH_CUSTOM/plugins"
+
+clone_or_update() {
+	local url="$1" dest="$2"
+	if [ -d "$dest/.git" ]; then
+		git -C "$dest" pull --ff-only || true
+	elif [ ! -e "$dest" ]; then
+		git clone "$url" "$dest"
+	fi
+}
+
+clone_or_update https://github.com/zsh-users/zsh-syntax-highlighting.git "$ZSH_CUSTOM/plugins/zsh-syntax-highlighting"
+clone_or_update https://github.com/zsh-users/zsh-autosuggestions "$ZSH_CUSTOM/plugins/zsh-autosuggestions"
+clone_or_update https://github.com/zsh-users/zsh-completions "$ZSH_CUSTOM/plugins/zsh-completions"
+clone_or_update https://github.com/hlissner/zsh-autopair "$ZSH_CUSTOM/plugins/zsh-autopair"
+clone_or_update https://github.com/Aloxaf/fzf-tab "$ZSH_CUSTOM/plugins/fzf-tab"
+clone_or_update https://github.com/romkatv/zsh-defer.git "$ZSH_CUSTOM/plugins/zsh-defer"
+
+# fzf via Homebrew
+if [ -x /home/linuxbrew/.linuxbrew/bin/brew ]; then
+	eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"
+elif [ -x /opt/homebrew/bin/brew ]; then
+	eval "$(/opt/homebrew/bin/brew shellenv)"
+fi
+
+if command -v brew >/dev/null 2>&1; then
+	brew install fzf
+	if [ -x "$(brew --prefix)/opt/fzf/install" ]; then
+		"$(brew --prefix)/opt/fzf/install" --key-bindings --completion --no-update-rc
+	fi
+fi
+
+echo "To set zsh as default shell run: chsh -s $(command -v zsh)"

@@ -1,9 +1,0 @@
-[Unit]
-Description=Run apt-update.service every 30 minutes
-
-[Timer]
-OnBootSec=1min
-OnUnitActiveSec=30min
-
-[Install]
-WantedBy=timers.target

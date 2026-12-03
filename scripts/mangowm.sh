@@ -1,7 +1,7 @@
 #!/bin/bash
 #
 # MangoWM Installation Script for openSUSE & Debian
-# Builds wlroots, scenefx, mangowm, waybar, and quickshell (Debian) from source,
+# Builds wlroots, scenefx, mangowm, and quickshell (Debian) from source,
 # plus whichever of wayland/wayland-protocols/libdrm/xkbcommon/pixman the distro's
 # own packages are too old to satisfy (each is version-gated, see below).
 #
@@ -12,17 +12,6 @@ SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 WORKSTATION_DIR=$(cd "$SCRIPT_DIR/.." && pwd)
 DOTFILES_DIR="$WORKSTATION_DIR/dotfiles"
 CORE_DIR="$HOME/GIT-REPOS/CORE"
-
-# Waybar version to build, as a tag or commit hash from
-# https://github.com/Alexays/Waybar/commits/master (e.g. "0.15.0" or
-# "456f78ec"). Leave empty to track the latest master commit.
-#
-# Why master: MangoWM 0.15 dropped the dwl-ipc Wayland protocol in favor of
-# its own IPC socket. Waybar's replacement modules (mango/window,
-# mango/workspaces) only exist on git master as of 2026-07 — no tagged
-# Waybar release ships them yet. Once a release does, pin WAYBAR_VERSION
-# to it for reproducibility.
-WAYBAR_VERSION=""
 
 check_cmd() {
   command -v "$1" 2>/dev/null
@@ -113,8 +102,7 @@ if [ "$OS" = "opensuse" ]; then
     libxml2-devel \
     libpciaccess-devel \
     bison \
-    wofi \
-    rofi \
+    quickshell \
     playerctl \
     pavucontrol \
     hyprlock \
@@ -127,17 +115,12 @@ if [ "$OS" = "opensuse" ]; then
     grim \
     slurp \
     wl-clipboard \
-    mako \
     pamixer \
     wireplumber \
-    wlogout \
-    feh \
     lxappearance \
-    scrot \
     NetworkManager-applet \
     papirus-icon-theme \
     pasystray \
-    jgmenu \
     mate-polkit \
     libnotify-devel \
     libnotify-tools \
@@ -151,7 +134,6 @@ if [ "$OS" = "opensuse" ]; then
     wlrctl \
     wlr-randr \
     xdg-desktop-portal-wlr \
-    dunst \
     kitty
 elif [ "$OS" = "debian" ]; then
   echo "🔄 Refreshing apt repositories..."
@@ -238,7 +220,6 @@ elif [ "$OS" = "debian" ]; then
     qt6-wayland-dev \
     qt6-svg-dev \
     bison \
-    wlogout \
     qt6-wayland-private-dev \
     wlrctl \
     wlr-randr \
@@ -252,7 +233,6 @@ elif [ "$OS" = "debian" ]; then
     kdeconnect \
     mate-polkit \
     swaylock \
-    rofi \
     wtype \
     xdotool \
     xclip \
@@ -416,38 +396,12 @@ fi
 
 build_meson_project mango https://github.com/mangowm/mango.git main
 
-WAYBAR_REF="${WAYBAR_VERSION:-master}"
-if command -v waybar >/dev/null 2>&1 && strings "$(command -v waybar)" 2>/dev/null | grep -qx "mango/workspaces"; then
-  echo "ℹ️ Waybar with MangoWM IPC support already built and installed, skipping."
-  echo "   (remove /usr/bin/waybar and re-run this script to rebuild at a different WAYBAR_VERSION)"
-else
-  build_meson_project waybar https://github.com/Alexays/Waybar.git "$WAYBAR_REF" -Dtests=disabled
-fi
-
 # Build QuickShell from source on Debian
 if [ "$OS" = "debian" ]; then
   if command -v quickshell >/dev/null 2>&1; then
     echo "ℹ️ QuickShell is already installed, skipping build."
   else
     build_cmake_project quickshell https://git.outfoxxed.me/outfoxxed/quickshell.git master
-  fi
-fi
-
-# Lock/Hold Waybar against package manager overwrites
-echo "🔒 Preventing package manager from replacing the source-built waybar..."
-if [ "$OS" = "opensuse" ]; then
-  if ! zypper locks | grep -q waybar; then
-    sudo zypper addlock waybar
-    echo "✅ Locked waybar in zypper (use 'zypper removelock waybar' to unlock)"
-  else
-    echo "ℹ️ waybar already locked in zypper."
-  fi
-elif [ "$OS" = "debian" ]; then
-  if ! apt-mark showhold | grep -qx waybar; then
-    sudo apt-mark hold waybar
-    echo "✅ Held waybar in apt (use 'apt-mark unhold waybar' to unhold)"
-  else
-    echo "ℹ️ waybar already held in apt."
   fi
 fi
 
@@ -469,11 +423,6 @@ echo "📁 Linking configuration folders..."
 mkdir -p "$HOME/.config"
 
 link_config "$DOTFILES_DIR/mangowm" "$HOME/.config/mango"
-link_config "$DOTFILES_DIR/mangowm/waybar" "$HOME/.config/waybar"
-link_config "$DOTFILES_DIR/mako" "$HOME/.config/mako"
-link_config "$DOTFILES_DIR/rofi" "$HOME/.config/rofi"
-link_config "$DOTFILES_DIR/mangowm/jgmenu" "$HOME/.config/jgmenu"
-link_config "$DOTFILES_DIR/mangowm/waybar/extra/wlogout" "$HOME/.config/wlogout"
 link_config "$DOTFILES_DIR/mangowm/xdg-desktop-portal" "$HOME/.config/xdg-desktop-portal"
 
 echo "⚙️ Creating swappy configuration..."
@@ -484,10 +433,6 @@ save_dir=$HOME/Pictures/Screenshots
 save_filename_format=Screenshot_%Y%m%d_%H%M%S.png
 early_exit=true
 EOF
-
-if [ -d "$DOTFILES_DIR/mangowm/waybar/scripts" ]; then
-  chmod +x "$DOTFILES_DIR/mangowm/waybar/scripts/"*.sh
-fi
 
 if [ -d "$DOTFILES_DIR/mangowm/scripts" ]; then
   chmod +x "$DOTFILES_DIR/mangowm/scripts/"*.sh
@@ -526,21 +471,6 @@ else
   echo "✅ Added $USER to input group (log out and back in for it to apply)"
 fi
 echo uinput | sudo tee /etc/modules-load.d/uinput.conf >/dev/null
-
-if [ -d "$HOME/.config/rofi/rofi" ]; then
-  echo "⚠️ Found nested rofi folder, fixing..."
-  mv "$HOME/.config/rofi/rofi/"* "$HOME/.config/rofi/"
-  rmdir "$HOME/.config/rofi/rofi"
-fi
-
-echo "📥 Setting up QS-Launcher..."
-QS_LAUNCHER_DIR="$HOME/.QS-Launcher"
-if [ -d "$QS_LAUNCHER_DIR/.git" ]; then
-  echo "ℹ️ QS-Launcher already cloned, skipping."
-else
-  rm -rf "$QS_LAUNCHER_DIR"
-  git clone git@github.com:renantmagalhaes/QS-Launcher.git "$QS_LAUNCHER_DIR" || true
-fi
 
 echo "#############################################################"
 echo "##🎉 MangoWM installation and build completed successfully!##"

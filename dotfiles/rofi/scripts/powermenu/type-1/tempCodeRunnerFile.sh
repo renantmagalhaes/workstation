@@ -1,1 +1,0 @@
-$HOME/.config/rofi/scripts/powermenu

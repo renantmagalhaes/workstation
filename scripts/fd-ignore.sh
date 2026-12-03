@@ -1,3 +1,8 @@
 #!/bin/bash
+set -e
 
-ln -s -f  $PWD/dotfiles/fd/ ~/.config/
+REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+
+mkdir -p "$HOME/.config"
+rm -rf "$HOME/.config/fd"
+ln -sfn "$REPO_DIR/dotfiles/fd" "$HOME/.config/fd"

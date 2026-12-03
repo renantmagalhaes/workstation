@@ -1,51 +1,46 @@
 #!/bin/bash
-# Select DEB or RPM system
-gnome_check=$(env | grep XDG_CURRENT_DESKTOP | grep -ioh "GNOME" | awk '{print tolower($0)}')
-kde_check=$(env | grep XDG_CURRENT_DESKTOP | grep -ioh "KDE" | awk '{print tolower($0)}')
-macos_check=$(uname -a | awk '{print $1}' | awk '{print tolower($0)}')
-linux_check=$(uname -a | awk '{print $1}' | awk '{print tolower($0)}')
+# Detect OS / WSL environment and launch the matching setup script.
 
-# check cmd function
+set -e
+
+REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+cd "$REPO_DIR"
+
 check_cmd() {
-	command -v "$1" 2>/dev/null
+	command -v "$1" >/dev/null 2>&1
 }
 
-if [[ -f /etc/NIXOS ]]; then # FOR NIXOS SYSTEMS
-	echo "NixOS detected. Applying configuration..."
-	bash "$(dirname "$0")/../../scripts/nixos-host-init.sh"
-	sudo nixos-rebuild switch --impure --flake ./dotfiles/nixos#workstation --cores "$(nproc)" -j "$(nproc)"
-elif check_cmd explorer.exe; then # FOR WSL SYSTEMS
+is_wsl() {
+	grep -qiE '(microsoft|wsl)' /proc/sys/kernel/osrelease 2>/dev/null && return 0
+	[[ -n "${WSL_INTEROP:-}" || -n "${WSL_DISTRO_NAME:-}" ]] && return 0
+	check_cmd wsl.exe && return 0
+	check_cmd explorer.exe && return 0
+	return 1
+}
+
+macos_check="$(uname -s | tr '[:upper:]' '[:lower:]')"
+
+if is_wsl; then
 	if check_cmd apt-get; then
-		bash ./OperatingSystem/wsl-deb.sh
+		echo "WSL (Debian/Ubuntu) detected. Running wsl-deb.sh..."
+		bash "$REPO_DIR/OperatingSystem/wsl-deb.sh"
 	elif check_cmd zypper; then
-		bash ./OperatingSystem/wsl-zypper.sh
+		echo "WSL (openSUSE) detected. Running wsl-zypper.sh..."
+		bash "$REPO_DIR/OperatingSystem/wsl-zypper.sh"
 	else
-		echo "Not able to identify desktop environment"
+		echo "WSL detected, but package manager is not supported (expected apt-get or zypper)."
+		exit 1
 	fi
-elif check_cmd apt-get; then # FOR DEB SYSTEMS
-	if [[ $gnome_check == "gnome" ]]; then
-		bash ./OperatingSystem/0-debian-system.sh
-	elif [[ $kde_check == "kde" ]]; then
-		bash ./OperatingSystem/0-debian-system.sh
-	else
-		echo "Not able to identify desktop environment"
-	fi
-elif check_cmd dnf; then # FOR RPM SYSTEMS
-	echo "System not supported"
-elif check_cmd zypper; then # FOR OPENSUSE SYSTEMS
-	if [[ $gnome_check == "gnome" ]]; then
-		bash ./OperatingSystem/2-opensuse-system.sh
-	elif [[ $kde_check == "kde" ]]; then
-		bash ./OperatingSystem/2-opensuse-system.sh
-	else
-		echo "Not able to identify desktop environment"
-	fi
-elif check_cmd pacman; then # FOR ARCH SYSTEMS
-	echo "System not supported"
-elif check_cmd sw_vers; then # FOR MACOS SYSTEMS
-	if [[ $macos_check == "darwin" ]]; then
-		bash ./OperatingSystem/macos.sh
-	else
-		echo "Not able to identify desktop environment"
-	fi
+elif check_cmd apt-get; then
+	echo "Debian detected. Running 0-debian-system.sh (with MangoWM)..."
+	bash "$REPO_DIR/OperatingSystem/0-debian-system.sh"
+elif check_cmd zypper; then
+	echo "openSUSE detected. Running 2-opensuse-system.sh (with MangoWM)..."
+	bash "$REPO_DIR/OperatingSystem/2-opensuse-system.sh"
+elif check_cmd sw_vers && [[ "$macos_check" == "darwin" ]]; then
+	echo "macOS detected. Running macos.sh..."
+	bash "$REPO_DIR/OperatingSystem/macos.sh"
+else
+	echo "System not supported (supported: openSUSE, Debian, WSL on openSUSE/Debian, macOS)."
+	exit 1
 fi

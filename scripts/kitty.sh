@@ -1,14 +1,17 @@
 #!/bin/bash
+set -e
 
-# install latest
-curl -L https://sw.kovidgoyal.net/kitty/installer.sh | sh /dev/stdin \
-	launch=n
+REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
-# syslink
-sudo ln -s -f ~/.local/kitty.app/bin/kitty /usr/bin/kitty
+# Install latest kitty
+curl -L https://sw.kovidgoyal.net/kitty/installer.sh | sh /dev/stdin launch=n
 
-# Create folder
-rm -rf ~/.config/kitty/
+# Symlink binary on Linux
+if [ "$(uname -s)" = "Linux" ] && [ -x "$HOME/.local/kitty.app/bin/kitty" ]; then
+	sudo ln -sfn "$HOME/.local/kitty.app/bin/kitty" /usr/bin/kitty
+fi
 
-# syslink to file
-ln -s -f $PWD/dotfiles/kitty ~/.config/kitty
+# Link config
+mkdir -p "$HOME/.config"
+rm -rf "$HOME/.config/kitty"
+ln -sfn "$REPO_DIR/dotfiles/kitty" "$HOME/.config/kitty"
