@@ -112,6 +112,8 @@ return {
         virtual_text = {
           prefix = "●",
           spacing = 4,
+          -- Only show inline virtual text for errors; warnings/info/hints keep signs, underlines, and floats
+          severity = { min = vim.diagnostic.severity.ERROR },
         },
         signs = {
           text = {

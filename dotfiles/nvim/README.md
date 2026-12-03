@@ -68,6 +68,8 @@ A fast, robust, low-maintenance Neovim configuration built for day-to-day softwa
 | <kbd>Ctrl+Shift+Space</kbd> or Insert <kbd>Ctrl+k</kbd> | Signature Help (function parameter hints) |
 | `[d` / `]d` | Previous / Next diagnostic (opens the diagnostic popup) |
 | `<leader>d` | Line diagnostics popup |
+| `<leader>ud` | Toggle diagnostics on/off for the current buffer |
+| `<leader>uv` | Toggle inline diagnostic virtual text (errors only by default ↔ all severities) |
 | `<leader>fo` / `<leader>cs` | Go to Symbol in file (Telescope) / Outline sidebar (Trouble) |
 | `<leader>fw` | Go to Symbol in workspace (VS Code <kbd>Ctrl+T</kbd>) |
 | `<leader>cl` | LSP References / Definitions panel (Trouble) |

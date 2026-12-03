@@ -546,6 +546,24 @@ map("n", "<leader>sx", "<cmd>close<CR>", { desc = "Close current split", silent 
 map("n", "[d", function() vim.diagnostic.jump({ count = -1, float = true }) end, { desc = "Previous diagnostic", silent = true })
 map("n", "]d", function() vim.diagnostic.jump({ count = 1, float = true }) end, { desc = "Next diagnostic", silent = true })
 map("n", "<leader>d", vim.diagnostic.open_float, { desc = "Line diagnostics popup", silent = true })
+map("n", "<leader>ud", function()
+  local on = vim.diagnostic.is_enabled({ bufnr = 0 })
+  vim.diagnostic.enable(not on, { bufnr = 0 })
+  vim.notify("Diagnostics " .. (on and "off" or "on"), vim.log.levels.INFO)
+end, { desc = "Toggle buffer diagnostics", silent = true })
+map("n", "<leader>uv", function()
+  local vt = vim.diagnostic.config().virtual_text
+  local cur_min = type(vt) == "table" and type(vt.severity) == "table" and vt.severity.min or nil
+  local errors_only = cur_min == vim.diagnostic.severity.ERROR
+  vim.diagnostic.config({
+    virtual_text = {
+      prefix = "●",
+      spacing = 4,
+      severity = { min = errors_only and vim.diagnostic.severity.HINT or vim.diagnostic.severity.ERROR },
+    },
+  })
+  vim.notify("Inline diagnostics: " .. (errors_only and "all" or "errors only"), vim.log.levels.INFO)
+end, { desc = "Toggle inline diagnostics (all / errors)", silent = true })
 
 -- Toggle inlay hints (inline types / parameter names) for the current buffer
 map("n", "<leader>uh", function()
