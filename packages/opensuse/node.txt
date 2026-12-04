@@ -1,0 +1,3 @@
+# Node.js from the distro on openSUSE (Debian uses NodeSource, see modules/node.sh)
+nodejs
+npm

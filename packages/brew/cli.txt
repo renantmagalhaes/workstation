@@ -1,0 +1,10 @@
+# Homebrew CLI tools (Linux and macOS)
+neovim
+bat
+git-delta
+ripgrep
+lazygit
+jesseduffield/lazydocker/lazydocker
+codex
+gemini-cli
+gh

@@ -1,0 +1,19 @@
+# nix-env -iA nixpkgs.<name>  (installed by modules/nix-packages.sh, part of the full setup)
+capitaine-cursors
+apple-cursor
+comixcursors
+afterglow-cursors-recolored
+powerline-fonts
+cantarell-fonts
+lsd
+fd
+colorls
+mpv
+xcolor
+imagemagick
+xwinwrap
+zoxide
+nwg-look
+waypaper
+pywal
+fastfetch

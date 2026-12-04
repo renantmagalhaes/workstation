@@ -1,0 +1,35 @@
+# macOS apps and tools
+wget
+tree
+htop
+tmux
+go
+fastfetch
+coreutils
+lsd
+telnet
+ncdu
+jq
+node
+sqlite
+ruby
+itsycal
+jandedobbeleer/oh-my-posh/oh-my-posh
+cask:iterm2
+cask:rectangle
+cask:warp
+cask:stats
+cask:kitty
+cask:maccy
+cask:amethyst
+cask:obs
+cask:alt-tab
+cask:flameshot
+
+# fonts
+cask:font-cascadia-code
+cask:font-cascadia-code-pl
+cask:font-cascadia-mono
+cask:font-cascadia-mono-pl
+cask:font-hack-nerd-font
+cask:font-fira-code

@@ -1,0 +1,2 @@
+# Go from the distro on openSUSE (Debian uses the upstream tarball, see modules/go.sh)
+go

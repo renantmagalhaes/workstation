@@ -8,14 +8,12 @@ This is not a typical dotfiles repo: it is my whole workflow (OS setup, window m
 
 ## Supported systems
 
-| System                | Desktop              | Script run by `install.sh` option 1 |
-| --------------------- | -------------------- | ----------------------------------- |
-| openSUSE Tumbleweed   | MangoWM + QuickShell | `OperatingSystem/2-opensuse-system.sh` |
-| Debian 13             | MangoWM + QuickShell | `OperatingSystem/0-debian-system.sh`   |
-| WSL (Debian / openSUSE) | none (CLI only)    | `OperatingSystem/wsl-deb.sh` / `wsl-zypper.sh` |
-| macOS                 | none                 | `OperatingSystem/macos.sh`             |
-
-The OS is detected automatically by `utils/os-selector/os-selector.sh`.
+| System                  | Desktop              | Profile    |
+| ----------------------- | -------------------- | ---------- |
+| openSUSE Tumbleweed     | MangoWM + QuickShell | `desktop`  |
+| Debian 13               | MangoWM + QuickShell | `desktop`  |
+| WSL (Debian / openSUSE) | none (CLI only)      | `wsl`      |
+| macOS                   | none                 | `macos`    |
 
 ## Install
 
@@ -25,37 +23,65 @@ cd ~/GIT-REPOS/workstation
 ./install.sh
 ```
 
-Use `install.sh` (do not run the other scripts directly, some depend on state set up by the previous ones). It also creates the `~/.dotfiles` symlink that every config below relies on.
+Option 1 detects the system and runs its profile. Everything else can be run on its own:
 
-## Repository layout
+```bash
+./install.sh --list            # profiles and modules, with a one-line description each
+./install.sh mangowm           # one module
+./install.sh tmux zsh kitty    # several, in order
+./install.sh desktop           # a whole profile
+```
 
-| Path               | What it is |
-| ------------------ | ---------- |
-| `install.sh`       | Entry point: menu for the full setup or individual pieces |
-| `OperatingSystem/` | Per-OS full-setup scripts (packages, repos, Docker, KVM, ...) and Nix package lists |
-| `scripts/`         | Single-purpose installers (tmux, zsh, kitty, neovim, fonts, keyd, MangoWM build/update, ...) |
-| `DevSecTools/`     | Dev, DevOps and security tool installers |
-| `dotfiles/`        | The configs, linked into `$HOME` by the scripts above (see below) |
-| `utils/`           | Optional extras and hardware-specific helpers |
-| `docs/`            | Notes for specific setups (Debian + NVIDIA, Windows, macOS) |
-| `DockerFiles/`     | Containerised Neovim |
+Run it as your user (not root); modules call `sudo` where needed. Every module can be re-run.
 
-### `dotfiles/`
+## How it is organised
 
-| Folder      | Linked to                      | Installed by |
-| ----------- | ------------------------------ | ------------ |
-| `mangowm/`  | `~/.config/mango`              | `scripts/mangowm.sh` |
-| `nvim/`     | `~/.config/nvim`               | `scripts/vim.sh` |
-| `zsh/`      | `~/.zshrc`, `~/.zsh`, `~/.config/omp` | `scripts/zsh.sh` |
-| `tmux/`     | `~/.tmux.conf(.local)`         | `scripts/tmux.sh` |
-| `kitty/`    | `~/.config/kitty`              | `scripts/kitty.sh` |
-| `fastfetch/`, `btop/`, `fd/` | `~/.config/...` | OS scripts / `scripts/btop.sh`, `scripts/fd-ignore.sh` |
+```
+install.sh        menu / command line entry point
+profiles/         ordered lists of modules: desktop.sh, wsl.sh, macos.sh
+modules/          one installer per thing (base, docker, nix, mangowm, zsh, ...)
+packages/         the package lists the modules install, one file per group
+  opensuse/  debian/  nix/  brew/  flatpak/
+lib/common.sh     shared helpers: distro detection, pkg_install_group, link_config, ...
+lib/build.sh      source builds (wlroots, scenefx, mango, quickshell)
+dotfiles/         the configs, linked into $HOME by the modules
+tests/            package-name, lint and smoke checks (docker)
+utils/            optional extras and hardware-specific helpers
+docs/             notes for specific setups (Debian + NVIDIA, Windows, macOS)
+```
 
-Scripts inside the MangoWM config refer to `~/.dotfiles/mangowm/...`, which is why the `~/.dotfiles` symlink must exist.
+- **A module does one thing** and only that. When it needs something another module provides, it stops and says which module to run (`require_cmd nix nix`), instead of installing it itself.
+- **Package names live only in `packages/`.** To add or remove a package, edit the list; the module doesn't change. A list can declare the zypper repo it needs with an `@repo ALIAS URL` line.
+- **Profiles are just module lists**, so the full setup and `./install.sh <module>` run exactly the same code.
+
+### Where each config goes
+
+| `dotfiles/`  | Linked to                             | Module        |
+| ------------ | ------------------------------------- | ------------- |
+| `mangowm/`   | `~/.config/mango`                     | `mangowm`     |
+| `nvim/`      | `~/.config/nvim`                      | `nvim`        |
+| `zsh/`       | `~/.zshrc`, `~/.zsh`, `~/.config/omp` | `zsh`         |
+| `tmux/`      | `~/.tmux.conf(.local)`                | `tmux`        |
+| `kitty/`     | `~/.config/kitty`                     | `kitty`       |
+| `fastfetch/`, `btop/`, `fd/` | `~/.config/...`       | `cli-configs` |
+
+`install.sh` also links `~/.dotfiles` to `dotfiles/`; the MangoWM config refers to its scripts through that path.
+
+## Tests
+
+Before pushing a change to the installers or package lists:
+
+```bash
+tests/lint.sh             # bash -n + shellcheck
+tests/check-packages.sh   # every packages/<distro>/*.txt resolves (dry-run in openSUSE and Debian containers)
+tests/smoke.sh            # install.sh + lib + a few modules really run, as a sudo user, in containers
+```
+
+The last two need docker; nothing is installed on the host.
 
 ## MangoWM
 
-[MangoWM](https://github.com/mangowm/mango) is built from source by `scripts/mangowm.sh` (together with wlroots, scenefx and, on Debian, QuickShell). The bar, launcher, overview, lock screen and menu are QuickShell configs in `dotfiles/mangowm/quickshell-*`. Update it later with install option 32, from a TTY and not from inside the session.
+[MangoWM](https://github.com/mangowm/mango) is built from source by the `mangowm` module, together with wlroots, scenefx and, on Debian, QuickShell. The bar, launcher, overview, lock screen and menu are QuickShell configs in `dotfiles/mangowm/quickshell-*`. Update it later with `./install.sh mangowm-update`, from a TTY and not from inside the session.
 
 On Debian with NVIDIA hybrid graphics, see [docs/debian-nvidia](docs/debian-nvidia/README.md).
 
@@ -72,5 +98,3 @@ On Debian with NVIDIA hybrid graphics, see [docs/debian-nvidia](docs/debian-nvid
 ### NeoVim
 
 ![nvim](assets/mangowm-nvim-202601.png)
-
-# RTM

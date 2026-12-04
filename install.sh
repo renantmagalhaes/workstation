@@ -1,16 +1,49 @@
 #!/bin/bash
+#
+# Entry point.
+#   ./install.sh                 interactive menu
+#   ./install.sh <module>...     run modules/<module>.sh directly (e.g. ./install.sh mangowm keyd)
+#   ./install.sh <profile>       run profiles/<profile>.sh (desktop | wsl | macos)
+#   ./install.sh --list          list profiles and modules
+#
 set -e
+source "$(dirname "${BASH_SOURCE[0]}")/lib/common.sh"
 
-# Root Verification
-if [ "$(id -u)" = "0" ]; then
-	echo "Don't run this script as root" >&2
-	exit 1
+require_not_root
+cd "$REPO_DIR"
+ensure_dotfiles_link
+
+describe() { sed -n '2s/^# \{0,1\}//p' "$1"; }
+
+list() {
+	echo "Profiles (detected: $(detect_platform)):"
+	for f in profiles/*.sh; do printf '  %-16s %s\n' "$(basename "$f" .sh)" "$(describe "$f")"; done
+	echo
+	echo "Modules:"
+	for f in modules/*.sh; do printf '  %-16s %s\n' "$(basename "$f" .sh)" "$(describe "$f")"; done
+}
+
+run_profile() {
+	local f="$REPO_DIR/profiles/$1.sh"
+	[ -f "$f" ] || die "No profile for '$1' (detected platform). Supported: openSUSE, Debian, WSL, macOS."
+	bash "$f"
+}
+
+if [ $# -gt 0 ]; then
+	case "$1" in
+	--list | -l) list ;;
+	-h | --help) sed -n '3,8p' "$0" | sed 's/^# \{0,1\}//' ;;
+	*)
+		if [ $# -eq 1 ] && [ -f "profiles/$1.sh" ]; then
+			run_profile "$1"
+		else
+			run_modules "$@"
+		fi
+		;;
+	esac
+	exit 0
 fi
 
-REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-cd "$REPO_DIR"
-
-# Menu
 cat <<"EOF"
                     ██████  ████████ ███    ███
                     ██   ██    ██    ████  ████
@@ -25,81 +58,68 @@ cat <<"EOF"
 ██ ███ ██ ██    ██ ██   ██ ██  ██       ██    ██    ██   ██    ██    ██ ██    ██ ██  ██ ██
  ███ ███   ██████  ██   ██ ██   ██ ███████    ██    ██   ██    ██    ██  ██████  ██   ████
 EOF
-echo ""
-echo ""
 
-# Bootstrap ~/.dotfiles symlink
-DOTFILES_DIR="$REPO_DIR/dotfiles"
-if [[ ! -L "$HOME/.dotfiles" ]] || [[ "$(readlink "$HOME/.dotfiles")" != "$DOTFILES_DIR" ]]; then
-	echo "Checking ~/.dotfiles symlink..."
-	ln -sfn "$DOTFILES_DIR" "$HOME/.dotfiles"
-	echo "Symlink created: ~/.dotfiles -> $DOTFILES_DIR"
-fi
+cat <<EOF
 
-echo "#### Menu Selector ####"
-echo " 1) Full Workstation setup (openSUSE / Debian / WSL / macOS)"
-echo ""
-echo "#### Individual Packages ####"
-echo " 2) Install Tmux"
-echo " 3) Install ZSH setup"
-echo " 4) Install Neovim setup"
-echo " 5) Install Kitty"
-echo " 6) Install DEV Tools"
-echo " 7) Install DevOps Tools"
-echo " 8) Install Security Tools"
-echo ""
-echo " ==== UTILS ===="
-echo " 21) VirtualBox Extension Pack"
-echo " 22) 1Password"
-echo " 23) VPN Provider"
-echo " 24) Git Config"
-echo ""
-echo " ==== Window Manager ===="
-echo " 31) MangoWM (openSUSE / Debian)"
-echo " 32) Update MangoWM"
-echo " 33) Keyd (Super-tap launcher)"
-echo ""
-echo " ==== NIX ===="
-echo " 41) Nix package manager"
-echo " 42) Install NIX BASE packages"
-echo " 43) Install NIX extra packages"
-echo ""
-echo " ==== EXTRA ===="
-echo " 91) Custom grub2 screen"
-echo " 99) Post-Installation Instructions"
-echo " ==============="
-echo ""
-echo " 0) Exit"
+
+#### Menu Selector ####
+ 1) Full setup for this machine (detected: $(detect_platform), $DISTRO)
+
+#### Individual Packages ####
+ 2) Tmux
+ 3) ZSH
+ 4) Neovim
+ 5) Kitty
+ 6) Dev apps
+ 7) DevOps tools
+ 8) Security tools
+
+ ==== UTILS ====
+ 21) VirtualBox Extension Pack
+ 22) 1Password
+ 23) VPN client
+ 24) Git config
+
+ ==== Window Manager ====
+ 31) MangoWM (openSUSE / Debian)
+ 32) Update MangoWM
+ 33) Keyd (Super-tap launcher)
+
+ ==== NIX ====
+ 41) Nix package manager
+ 42) NIX base packages
+ 43) NIX extra packages
+
+ ==== EXTRA ====
+ 91) Custom grub2 screen
+ ===============
+
+ 0) Exit
+
+Tip: ./install.sh --list shows every module; ./install.sh <module> runs one.
+EOF
 
 read -r n
 case $n in
-1) bash "$REPO_DIR/utils/os-selector/os-selector.sh" ;;
-2) bash "$REPO_DIR/scripts/tmux.sh" ;;
-3) bash "$REPO_DIR/scripts/zsh.sh" ;;
-4) bash "$REPO_DIR/scripts/vim.sh" ;;
-5) bash "$REPO_DIR/scripts/kitty.sh" ;;
-6) bash "$REPO_DIR/DevSecTools/software.sh" ;;
-7) bash "$REPO_DIR/DevSecTools/devops.sh" ;;
-8) bash "$REPO_DIR/DevSecTools/security.sh" ;;
-# ===================================================================================
+1) run_profile "$(detect_platform)" ;;
+2) run_modules tmux ;;
+3) run_modules zsh ;;
+4) run_modules nvim ;;
+5) run_modules kitty ;;
+6) run_modules dev-apps ;;
+7) run_modules devops ;;
+8) run_modules security ;;
 21) bash "$REPO_DIR/utils/virtualization/virtualbox/virtualbox-ext-pack.sh" ;;
 22) bash "$REPO_DIR/utils/1password/install-1password.sh" ;;
-23) bash "$REPO_DIR/scripts/vpn-client.sh" ;;
-24) bash "$REPO_DIR/utils/git-config/git-config.sh" ;;
-# ===================================================================================
-31) bash "$REPO_DIR/scripts/mangowm.sh" ;;
-32) bash "$REPO_DIR/scripts/update_mango.sh" ;;
-33) bash "$REPO_DIR/scripts/keyd.sh" ;;
-# ===================================================================================
-41) bash "$REPO_DIR/scripts/nix-install.sh" ;;
-42) bash "$REPO_DIR/OperatingSystem/nix-basesystem.sh" ;;
-43) bash "$REPO_DIR/OperatingSystem/nix-packages.sh" ;;
-# ===================================================================================
+23) run_modules vpn ;;
+24) run_modules git-config ;;
+31) run_modules mangowm ;;
+32) run_modules mangowm-update ;;
+33) run_modules keyd ;;
+41) run_modules nix ;;
+42) run_module nix-packages base ;;
+43) run_module nix-packages extra ;;
 91) sudo bash "$REPO_DIR/utils/grub2-customizer/custom-grub2.sh" ;;
-# ===================================================================================
-99) bash "$REPO_DIR/utils/post-install/env-detector.sh" ;;
-# ===================================================================================
-0) echo "Bye" && exit 0 ;;
-# ===================================================================================
+0) echo "Bye" ;;
 *) echo "Invalid option" ;;
 esac
