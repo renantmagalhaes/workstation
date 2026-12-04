@@ -27,6 +27,7 @@ libffi-dev
 libxml2-dev
 libpciaccess-dev
 libcjson-dev
+libpango1.0-dev       # pangocairo (mango >= 0.19.9)
 libgles-dev
 libegl-dev
 libvulkan-dev

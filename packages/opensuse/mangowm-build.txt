@@ -20,6 +20,11 @@ libgbm-devel
 glslang-devel
 vulkan-devel
 cJSON-devel
+# mango's meson.build asks for these by pkg-config name
+pkgconfig(pangocairo)
+pkgconfig(glesv2)
+pkgconfig(xcb-icccm)
+pkgconfig(xcb-randr)
 pipewire-devel
 libexpat-devel
 libffi-devel
