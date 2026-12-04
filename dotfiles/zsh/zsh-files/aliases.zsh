@@ -6,83 +6,20 @@ fi
 export VISUAL=vim
 
 #Aliases
-gnome_check=$(env | grep XDG_CURRENT_DESKTOP | grep -iohE "GNOME" | awk '{print tolower($0)}')
-kde_check=$(env | grep XDG_CURRENT_DESKTOP | grep -iohE "KDE" | awk '{print tolower($0)}')
-bspwm_check=$(env | grep DESKTOP_SESSION | grep -iohE "bspwm" | awk '{print tolower($0)}')
-hyprland_check=$(env | grep DESKTOP_SESSION | grep -iohE "hyprland" | awk '{print tolower($0)}')
-mango_check=$(env | grep DESKTOP_SESSION | grep -iohE "mango" | awk '{print tolower($0)}')
-# WSL distribution detection - prefer WSL_DISTRO_NAME, fall back to /etc/os-release (handles tmux env stripping)
-if [[ -n "$WSL_DISTRO_NAME" ]]; then
-    wsl_distro_lower=$(echo "$WSL_DISTRO_NAME" | awk '{print tolower($0)}')
-elif [[ -f /etc/os-release ]]; then
-    wsl_distro_lower=$(. /etc/os-release 2>/dev/null; echo "${ID:-${NAME:-}}" | awk '{print tolower($0)}')
-else
-    wsl_distro_lower=""
-fi
-wsl_debian_check=$(echo "$wsl_distro_lower" | grep -iohE "debian" || echo "")
-wsl_thumbleweed_check=$(echo "$wsl_distro_lower" | grep -iohE "opensuse-tumbleweed|tumbleweed" || echo "")
+alias pdf="evince"
+check_cmd apt-get && alias sudo="sudo "
+check_cmd nala && alias apt="nala"
 
 if check_cmd wsl.exe; then
-    alias pdf="evince"
     alias wsl-update="wsl.exe --update"
     alias wsl-shutdown="wsl.exe --shutdown"
     alias wsl-delete="wsl.exe --unregister"
     alias wsl-rm-zone-file-recursive="find . -type f -name '*Zone.Identifier*' -exec rm -rf {} +"
     alias wsl-rm-zone-file="find . -maxdepth 1 -type f -name '*Zone.Identifier*' -exec rm -rf {} +"
     alias wsl-list="wsl.exe --list"
-    if check_cmd files.exe; then
-        # current_path=$(pwd)
-        # FilesAppPath=$(echo $current_path | sed -e 's|^/|\\\\wsl.localhost\\openSUSE-Tumbleweed\\|' -e 's|/|\\|g')
-        # alias folder="files.exe '$FilesAppPath'"
-        alias folder="explorer.exe"
-    else
-        alias folder="explorer.exe"
-    fi
-    if [[ -n "$wsl_debian_check" ]]; then
-        alias sudo="sudo "
-        check_cmd nala && alias apt="nala"
-    elif [[ -n "$wsl_thumbleweed_check" ]]; then
-        :
-    elif check_cmd zypper; then
-        # Fallback: if zypper exists, assume OpenSUSE (default to Tumbleweed behavior)
-        :
-    fi
-elif check_cmd apt-get; then # FOR DEB SYSTEMS
-    alias sudo="sudo "
-    check_cmd nala && alias apt="nala"
-    if [[ $gnome_check == "gnome" ]]; then
-        alias folder="nautilus"
-        alias pdf="evince"
-    elif [[ $bspwm_check == "bspwm" ]]; then
-        alias folder="nautilus"
-        alias pdf="evince"
-    elif [[ $hyprland_check == "hyprland" ]]; then
-        alias folder="nautilus"
-        alias pdf="evince"
-    elif [[ $mango_check == "mango" ]]; then
-        alias folder="nautilus"
-        alias pdf="evince"
-    elif [[ $kde_check == "kde" ]]; then
-        alias folder="dolphin"
-        alias pdf="evince"
-    fi
-
-elif check_cmd zypper; then # FOR ZYPPER TW SYSTEMS
-    if [[ $gnome_check == "gnome" ]]; then
-        alias folder="nautilus"
-        alias pdf="evince"
-    elif [[ $bspwm_check == "bspwm" ]]; then
-        alias folder="nautilus"
-        alias pdf="evince"
-    elif [[ $hyprland_check == "hyprland" ]]; then
-        alias folder="nautilus"
-        alias pdf="evince"
-    elif [[ $mango_check == "mango" ]]; then
-        alias folder="nautilus"
-        alias pdf="evince"
-    elif [[ $kde_check == "kde" ]]; then
-        alias folder="dolphin"
-    fi
+    alias folder="explorer.exe"
+else
+    alias folder="nautilus"
 fi
 
 # Update every package manager that is actually installed. Each block is
@@ -122,20 +59,13 @@ elif [[ $linux_check == "linux" ]]; then
     alias killtmux="pidof tmux |xargs kill -9"
     alias python="python3"
     alias killedge="pidof msedge |xargs kill -9"
-    alias killgnome="killall -HUP gnome-shell"
-    # alias bluetooth-restart="sudo rfkill block bluetooth && sudo rfkill unblock bluetooth && sudo systemctl restart bluetooth"
     alias bluetooth-restart="sudo systemctl stop bluetooth.service && sudo rm -rf /var/lib/bluetooth/* && sudo systemctl start bluetooth.service"
     alias vga-info="lspci -nnk |grep -A3 VGA"
-    alias latte-restart="pidof latte-dock |xargs kill -9 && latte-dock &"
     alias flatpak-home-permission="sudo flatpak override --filesystem=home:ro"
     # LINUX UTILS
     alias mouse-battery='upower --dump |grep -A 5 mouse | egrep -oh '"'"'[0-9]*%'"'"''
     alias ascii-image='jp2a --output=ascii.txt --colors $1'
     alias pdf-signature='xournal'
-    # alias nordvpn-c='sudo nordvpn connect && sudo nordvpn set killswitch on && sudo nordvpn set autoconnect on'
-    # alias nordvpn-d='sudo nordvpn set autoconnect off && sudo nordvpn set killswitch off && sudo nordvpn disconnect'
-    # alias wireguard-c='sudo wg-quick up wireguard'
-    # alias wireguard-d='sudo wg-quick down wireguard'
 
 else
     echo "error on SO check"
@@ -149,10 +79,7 @@ check_cmd xclip && alias xclip='xclip -selection c'
 check_cmd fzf && alias files='fzf'
 command -v vim >/dev/null && alias vi='vim'
 
-#eval $(thefuck --alias)
-
 ### Colorize commands
-#alias ls='ls --color=auto'
 alias grep='grep --color=auto'
 alias fgrep='fgrep --color=auto'
 alias egrep='egrep --color=auto'
@@ -196,8 +123,8 @@ check_cmd ncdu && alias disk-manager='ncdu'
 check_cmd nmon && alias system-monitor='nmon'
 alias git-sync='git add -A && git commit -m sync && git push'
 alias webserver-python='python -m http.server 8888'
-alias vim-clean-swap='rm -rf /home/rtm/.local/state/nvim/swap/*'
-alias nvim-clean-swap='rm -rf /home/rtm/.local/state/nvim/swap/*'
+alias vim-clean-swap='rm -rf ~/.local/state/nvim/swap/*'
+alias nvim-clean-swap='rm -rf ~/.local/state/nvim/swap/*'
 alias python-activate-venv='python -m venv venv && source ./venv/bin/activate'
 alias systemctl-list-services='sudo systemctl list-unit-files'
 alias systemctl-running-services='sudo systemctl |grep running'
@@ -210,31 +137,6 @@ alias nopt='nix-store --optimise'
 alias nix-install='nix-env -i'
 alias nix-remove='nix-env --uninstall'
 alias nix-search='echo "Go to https://search.nixos.org/packages"'
-if [[ -f /etc/NIXOS ]]; then
-    alias nrb='sudo nixos-rebuild switch --impure --flake ~/GIT-REPOS/workstation/dotfiles/nixos#workstation'
-    alias nfu='nix flake update --flake ~/GIT-REPOS/workstation/dotfiles/nixos'
-    alias nix-gen-list='sudo nix-env --list-generations -p /nix/var/nix/profiles/system'
-    alias nix-gen-rollback='sudo nixos-rebuild switch --rollback'
-    nix-gen-switch() { sudo nix-env -p /nix/var/nix/profiles/system --switch-generation "$1" && sudo /nix/var/nix/profiles/system/bin/switch-to-configuration switch; }
-    alias ngc='sudo systemctl start nix-store-cleanup'
-    alias ngcall='sudo nix-collect-garbage -d && nix-collect-garbage -d'
-
-    # GC: keep last 15 system / 3 user generations, delete older than 7 days
-    ngc7() {
-        sudo nix-env --profile /nix/var/nix/profiles/system --delete-generations +15
-        sudo nix-env --profile /nix/var/nix/profiles/per-user/$USER/home-manager --delete-generations +3
-        sudo nix-env --profile /nix/var/nix/profiles/per-user/$USER/profile --delete-generations +3
-        sudo nix-collect-garbage --delete-older-than 7d
-    }
-
-    # GC: keep last 15 system / 3 user generations, delete older than 30 days
-    ngc30() {
-        sudo nix-env --profile /nix/var/nix/profiles/system --delete-generations +15
-        sudo nix-env --profile /nix/var/nix/profiles/per-user/$USER/home-manager --delete-generations +3
-        sudo nix-env --profile /nix/var/nix/profiles/per-user/$USER/profile --delete-generations +3
-        sudo nix-collect-garbage --delete-older-than 30d
-    }
-fi
 
 ### System ###
 check_cmd pipx && alias pip='pipx'

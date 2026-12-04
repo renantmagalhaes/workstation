@@ -1,0 +1,4 @@
+sqlitebrowser
+nmap
+jq
+SecLists

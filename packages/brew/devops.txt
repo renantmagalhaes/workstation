@@ -1,0 +1,4 @@
+aws-iam-authenticator
+weaveworks/tap/eksctl
+kubectl
+hashicorp/tap/terraform

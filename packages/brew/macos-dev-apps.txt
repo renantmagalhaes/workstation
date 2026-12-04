@@ -1,0 +1,3 @@
+cask:pgadmin4
+cask:dbeaver-community
+cask:postman

@@ -1,0 +1,11 @@
+# KVM / QEMU / libvirt + VirtualBox
+qemu
+libvirt
+virt-manager
+virt-install
+libvirt-daemon-config-network
+bridge-utils
+ovmf
+virtualbox
+pattern:kvm_server
+pattern:kvm_tools

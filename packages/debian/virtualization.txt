@@ -1,0 +1,9 @@
+# KVM / QEMU / libvirt (VirtualBox comes from Oracle's repo, see modules/virtualization.sh)
+qemu-system-x86
+libvirt-clients
+libvirt-daemon
+libvirt-daemon-system
+virtinst
+virt-manager
+bridge-utils
+ovmf

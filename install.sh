@@ -1,104 +1,127 @@
 #!/bin/bash
+#
+# Entry point.
+#   ./install.sh                 interactive menu
+#   ./install.sh <module>...     run modules/<module>.sh directly (e.g. ./install.sh mangowm keyd)
+#   ./install.sh <profile>       run profiles/<profile>.sh (desktop | wsl | macos)
+#   ./install.sh --list          list profiles and modules
+#
+set -e
+source "$(dirname "${BASH_SOURCE[0]}")/lib/common.sh"
 
-# Root Verification
-if [ “$(id -u)” = “0” ]; then
-	echo “Dont run this script as root” 2>&1
-	exit 1
+require_not_root
+cd "$REPO_DIR"
+ensure_dotfiles_link
+
+describe() { sed -n '2s/^# \{0,1\}//p' "$1"; }
+
+list() {
+	echo "Profiles (detected: $(detect_platform)):"
+	for f in profiles/*.sh; do printf '  %-16s %s\n' "$(basename "$f" .sh)" "$(describe "$f")"; done
+	echo
+	echo "Modules:"
+	for f in modules/*.sh; do printf '  %-16s %s\n' "$(basename "$f" .sh)" "$(describe "$f")"; done
+}
+
+run_profile() {
+	local f="$REPO_DIR/profiles/$1.sh"
+	[ -f "$f" ] || die "No profile for '$1' (detected platform). Supported: openSUSE, Debian, WSL, macOS."
+	bash "$f"
+}
+
+if [ $# -gt 0 ]; then
+	case "$1" in
+	--list | -l) list ;;
+	-h | --help) sed -n '3,8p' "$0" | sed 's/^# \{0,1\}//' ;;
+	*)
+		sudo_keepalive
+		if [ $# -eq 1 ] && [ -f "profiles/$1.sh" ]; then
+			run_profile "$1"
+		else
+			run_modules "$@"
+		fi
+		;;
+	esac
+	exit 0
 fi
 
-# Menu
 cat <<"EOF"
-                    ██████  ████████ ███    ███                                            
-                    ██   ██    ██    ████  ████                                            
-                    ██████     ██    ██ ████ ██                                            
-                    ██   ██    ██    ██  ██  ██                                            
-                    ██   ██    ██    ██      ██                                            
-                                                                                           
-                                                                                           
-██     ██  ██████  ██████  ██   ██ ███████ ████████  █████  ████████ ██  ██████  ███    ██ 
-██     ██ ██    ██ ██   ██ ██  ██  ██         ██    ██   ██    ██    ██ ██    ██ ████   ██ 
-██  █  ██ ██    ██ ██████  █████   ███████    ██    ███████    ██    ██ ██    ██ ██ ██  ██ 
-██ ███ ██ ██    ██ ██   ██ ██  ██       ██    ██    ██   ██    ██    ██ ██    ██ ██  ██ ██ 
- ███ ███   ██████  ██   ██ ██   ██ ███████    ██    ██   ██    ██    ██  ██████  ██   ████ 
+                    ██████  ████████ ███    ███
+                    ██   ██    ██    ████  ████
+                    ██████     ██    ██ ████ ██
+                    ██   ██    ██    ██  ██  ██
+                    ██   ██    ██    ██      ██
+
+
+██     ██  ██████  ██████  ██   ██ ███████ ████████  █████  ████████ ██  ██████  ███    ██
+██     ██ ██    ██ ██   ██ ██  ██  ██         ██    ██   ██    ██    ██ ██    ██ ████   ██
+██  █  ██ ██    ██ ██████  █████   ███████    ██    ███████    ██    ██ ██    ██ ██ ██  ██
+██ ███ ██ ██    ██ ██   ██ ██  ██       ██    ██    ██   ██    ██    ██ ██    ██ ██  ██ ██
+ ███ ███   ██████  ██   ██ ██   ██ ███████    ██    ██   ██    ██    ██  ██████  ██   ████
 EOF
-echo ""
-echo ""
 
-# Bootstrap ~/.dotfiles symlink (Required for Nix Flake evaluation)
-REPO_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-DOTFILES_DIR="$REPO_DIR/dotfiles"
-if [[ ! -L "$HOME/.dotfiles" ]] || [[ "$(readlink "$HOME/.dotfiles")" != "$DOTFILES_DIR" ]]; then
-    echo "Checking ~/.dotfiles symlink..."
-    ln -sfn "$DOTFILES_DIR" "$HOME/.dotfiles"
-    echo "Symlink created: ~/.dotfiles -> $DOTFILES_DIR"
-fi
+cat <<EOF
 
-echo "#### Menu Selector ####"
-echo " 1) Full Workstation setup"
-echo ""
-echo "#### Individual Packages ####"
-echo " 2) Install Tmux"
-echo " 3) Install ZSH setup"
-echo " 4) Install DEV Tools"
-echo " 5) Install DevOps Tools"
-echo " 6) Install Security Tools Tools"
-echo ""
-echo " ==== UTILS ===="
-echo " 21) VirtualBox Extension Pack"
-echo " 22) 1Password"
-echo " 23) VPN Provider"
-echo " 24) Git Config"
-echo " 25) Wallpapers"
-echo ""
-echo " ==== WindowManager ===="
-echo " 31) BSPWM (Deb/Zypper)"
-echo " 32) Rofi"
-echo " 33) Polybar"
-echo " 34) Hyprland (Zypper)"
-echo ""
-echo " ==== NIX ===="
-echo " 41) Nix package manager"
-echo " 42) Install NIX BASE packages"
-echo " 43) Install NIX extra packages"
-echo ""
-echo " ==== EXTRA ===="
-echo " 91) Custom grub2 screen"
-# echo " 92) OpenSUSE - Enable Slowroll"
-echo " 99) Post-Installation Instructions"
-echo " ==============="
-echo ""
-echo " 0) Exit"
+
+#### Menu Selector ####
+ 1) Full setup for this machine (detected: $(detect_platform), $DISTRO)
+
+#### Individual Packages ####
+ 2) Tmux
+ 3) ZSH
+ 4) Neovim
+ 5) Kitty
+ 6) Dev apps
+ 7) DevOps tools
+ 8) Security tools
+
+ ==== UTILS ====
+ 21) VirtualBox Extension Pack
+ 22) 1Password
+ 23) VPN client
+ 24) Git config
+
+ ==== Window Manager ====
+ 31) MangoWM (openSUSE / Debian)
+ 32) Update MangoWM
+ 33) Keyd (Super-tap launcher)
+
+ ==== NIX ====
+ 41) Nix package manager
+ 42) NIX base packages
+ 43) NIX extra packages
+
+ ==== EXTRA ====
+ 91) Custom grub2 screen
+ ===============
+
+ 0) Exit
+
+Tip: ./install.sh --list shows every module; ./install.sh <module> runs one.
+EOF
 
 read -r n
+case $n in 0 | "") ;; *) sudo_keepalive ;; esac
 case $n in
-1) bash utils/os-selector/os-selector.sh ;;
-2) bash ./scripts/tmux.sh ;;
-3) bash ./scripts/zsh.sh ;;
-4) bash ./DevSecTools/software.sh ;;
-5) bash ./DevSecTools/devops.sh ;;
-6) bash ./DevSecTools/security.sh ;;
-	# ===================================================================================
-21) bash utils/virtualization/virtualbox/virtualbox-ext-pack.sh ;;
-22) bash utils/1password/install-1password.sh ;;
-23) bash ./scripts/vpn-client.sh ;;
-24) bash utils/git-config/git-config.sh ;;
-25) bash utils/wallpapers/wallpapers.sh ;;
-	# ===================================================================================
-31) bash ./scripts/bspwm.sh ;;
-32) bash ./scripts/rofi.sh ;;
-33) bash ./scripts/polybar.sh ;;
-34) bash ./scripts/hyprland.sh ;;
-	# ===================================================================================
-41) bash ./scripts/nix-install.sh ;;
-42) bash ./OperatingSystem/nix-basesystem.sh ;;
-43) bash ./OperatingSystem/nix-packages.sh ;;
-	# ===================================================================================
-91) sudo bash ./utils/grub2-customizer/custom-grub2.sh ;;
-# 92) sudo bash ./scripts/slowroll.sh ;;
-	# ===================================================================================
-99) bash utils/post-install/env-detector.sh ;;
-	# ==================================================================================
-0) echo "Bye" || exit ;;
-	# ===================================================================================
+1) run_profile "$(detect_platform)" ;;
+2) run_modules tmux ;;
+3) run_modules zsh ;;
+4) run_modules nvim ;;
+5) run_modules kitty ;;
+6) run_modules dev-apps ;;
+7) run_modules devops ;;
+8) run_modules security ;;
+21) bash "$REPO_DIR/utils/virtualization/virtualbox/virtualbox-ext-pack.sh" ;;
+22) bash "$REPO_DIR/utils/1password/install-1password.sh" ;;
+23) run_modules vpn ;;
+24) run_modules git-config ;;
+31) run_modules mangowm ;;
+32) run_modules mangowm-update ;;
+33) run_modules keyd ;;
+41) run_modules nix ;;
+42) run_module nix-packages base ;;
+43) run_module nix-packages extra ;;
+91) sudo bash "$REPO_DIR/utils/grub2-customizer/custom-grub2.sh" ;;
+0) echo "Bye" ;;
 *) echo "Invalid option" ;;
 esac

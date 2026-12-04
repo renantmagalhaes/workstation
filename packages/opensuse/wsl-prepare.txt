@@ -1,0 +1,5 @@
+# Installed before anything else on WSL: systemd support and a clock sync
+# (a skewed WSL clock makes the first refresh fail)
+pattern:wsl_systemd
+pattern:wsl_gui
+ntp

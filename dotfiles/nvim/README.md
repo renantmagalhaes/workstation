@@ -247,7 +247,7 @@ A terminal can't send every key combination VS Code uses. What to know:
 ## 🚀 Installation & Update
 Run the installation script:
 ```bash
-bash scripts/vim.sh
+./install.sh nvim
 ```
 
 ---
@@ -258,7 +258,7 @@ To prevent supply-chain attacks, regressions, or breaking changes from upstream 
 
 - **Immutable Commit SHAs**: Every single plugin is pinned to an audited git commit hash.
 - **Zero Surprise Updates**: Background update checks and automatic fetching are completely disabled (`checker.enabled = false`).
-- **Safe Re-installation**: Running `bash scripts/vim.sh` executes `+Lazy! restore`, ensuring that every plugin is checked out to the exact commit pinned in `lazy-lock.json`.
+- **Safe Re-installation**: Running `./install.sh nvim` executes `+Lazy! restore`, ensuring that every plugin is checked out to the exact commit pinned in `lazy-lock.json`.
 
 ---
 

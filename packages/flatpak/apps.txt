@@ -1,0 +1,15 @@
+# Flathub apps for the desktop setup
+org.kde.kdenlive
+com.obsproject.Studio
+md.obsidian.Obsidian                # needs Flatseal to enable Wayland mode
+tv.plex.PlexDesktop
+org.videolan.VLC
+com.github.hluk.copyq               # clipboard manager used by the MangoWM dotfiles
+io.github.vikdevelop.SaveDesktop
+com.core447.StreamController
+com.stremio.Stremio
+com.usebottles.bottles
+io.github.amit9838.mousam
+com.github.tchx84.Flatseal
+com.valvesoftware.Steam
+org.jdownloader.JDownloader

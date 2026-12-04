@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Low mouse battery warning for MangoWM/Wayland with mako notifications
+# Low mouse battery warning for MangoWM/Wayland
 # Same detection as mouse-battery.sh (upower, falling back to solaar),
 # but only notifies when the level drops below THRESHOLD.
 set -euo pipefail

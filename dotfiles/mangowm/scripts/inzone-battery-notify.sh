@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Sony INZONE Buds battery level notification for MangoWM/Wayland with mako.
+# Sony INZONE Buds battery level notification for MangoWM/Wayland.
 #
 # Unlike mouse-battery.sh this cannot query the device: the USB dongle ignores
 # polls and only pushes a report every few minutes, so inzone-battery.py --daemon

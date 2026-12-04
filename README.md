@@ -4,29 +4,100 @@
 
 ![workstation](assets/setup.png)
 
-For:
+This is not a typical dotfiles repo: it is my whole workflow (OS setup, window manager, shell, editor, tooling) in one place, kept public in case it is useful to others.
 
-- openSUSE Tumbleweed (_MangoWM_/Hyprland/Gnome)
-- Debian 13 (_MangoWM_/Gnome)
+## Supported systems
 
-### Disclaimer
+| System                  | Desktop              | Profile    |
+| ----------------------- | -------------------- | ---------- |
+| openSUSE Tumbleweed     | MangoWM + QuickShell | `desktop`  |
+| Debian 13               | MangoWM + QuickShell | `desktop`  |
+| WSL (Debian / openSUSE) | none (CLI only)      | `wsl`      |
+| macOS                   | none                 | `macos`    |
 
-Use the script `install.sh`. Running the scripts directly may result in system malfunction.
+## Install
 
-# MangoWM
+```bash
+git clone https://github.com/renantmagalhaes/workstation.git ~/GIT-REPOS/workstation
+cd ~/GIT-REPOS/workstation
+./install.sh
+```
+
+Option 1 detects the system and runs its profile. Everything else can be run on its own:
+
+```bash
+./install.sh --list            # profiles and modules, with a one-line description each
+./install.sh mangowm           # one module
+./install.sh tmux zsh kitty    # several, in order
+./install.sh desktop           # a whole profile
+```
+
+Run it as your user (not root); modules call `sudo` where needed. Every module can be re-run.
+
+Runs unattended: nothing waits for the keyboard (apt/debconf, the Nix and Homebrew installers and the VS Code repo question are all answered up front). `sudo` asks for your password once at the start and is kept alive for the rest of the run; with passwordless sudo it doesn't ask at all. To pick up after a failure, re-run just the failed module and the ones after it, e.g. `./install.sh mangowm keyd nvim`.
+
+## How it is organised
+
+```
+install.sh        menu / command line entry point
+profiles/         ordered lists of modules: desktop.sh, wsl.sh, macos.sh
+modules/          one installer per thing (base, docker, nix, mangowm, zsh, ...)
+packages/         the package lists the modules install, one file per group
+  opensuse/  debian/  nix/  brew/  flatpak/
+lib/common.sh     shared helpers: distro detection, pkg_install_group, link_config, ...
+lib/build.sh      source builds (wlroots, scenefx, mango, quickshell)
+dotfiles/         the configs, linked into $HOME by the modules
+tests/            package-name, lint and smoke checks (docker)
+utils/            optional extras and hardware-specific helpers
+docs/             notes for specific setups (Debian + NVIDIA, Windows, macOS)
+```
+
+- **A module does one thing** and only that. When it needs something another module provides, it stops and says which module to run (`require_cmd nix nix`), instead of installing it itself.
+- **Package names live only in `packages/`.** To add or remove a package, edit the list; the module doesn't change. A list can declare the zypper repo it needs with an `@repo ALIAS URL` line.
+- **Profiles are just module lists**, so the full setup and `./install.sh <module>` run exactly the same code.
+
+### Where each config goes
+
+| `dotfiles/`  | Linked to                             | Module        |
+| ------------ | ------------------------------------- | ------------- |
+| `mangowm/`   | `~/.config/mango`                     | `mangowm`     |
+| `nvim/`      | `~/.config/nvim`                      | `nvim`        |
+| `zsh/`       | `~/.zshrc`, `~/.zsh`, `~/.config/omp` | `zsh`         |
+| `tmux/`      | `~/.tmux.conf(.local)`                | `tmux`        |
+| `kitty/`     | `~/.config/kitty`                     | `kitty`       |
+| `fastfetch/`, `btop/`, `fd/` | `~/.config/...`       | `cli-configs` |
+
+`install.sh` also links `~/.dotfiles` to `dotfiles/`; the MangoWM config refers to its scripts through that path.
+
+## Tests
+
+Before pushing a change to the installers or package lists:
+
+```bash
+tests/lint.sh             # bash -n + shellcheck
+tests/check-packages.sh   # every packages/<distro>/*.txt resolves (dry-run in openSUSE and Debian containers)
+tests/smoke.sh            # install.sh + lib + a few modules really run, as a sudo user, in containers
+tests/unattended.sh       # real modules run in a terminal nobody types into; fails on any prompt
+```
+
+All but the first need docker; nothing is installed on the host. `tests/unattended.sh` takes module names (`tests/unattended.sh nix brew`) and downloads a lot with its default set.
+
+## MangoWM
+
+[MangoWM](https://github.com/mangowm/mango) is built from source by the `mangowm` module, together with wlroots, scenefx and, on Debian, QuickShell. The bar, launcher, overview, lock screen and menu are QuickShell configs in `dotfiles/mangowm/quickshell-*`. Update it later with `./install.sh mangowm-update`, from a TTY and not from inside the session.
+
+On Debian with NVIDIA hybrid graphics, see [docs/debian-nvidia](docs/debian-nvidia/README.md).
 
 ### Menu
 
-![1.general_layout](assets/hyprland-menu-202601.png)
+![menu](assets/mangowm-menu-202601.png)
 
 ### Workflow
 
-![2-terminal_and_file-manager](assets/hyprland-terminal-fileManager-202601.png)
+![terminal-and-file-manager](assets/mangowm-terminal-fileManager-202601.png)
 
-![3-Tiling_window](assets/hyprland-tilling-202601.png)
+![tiling](assets/mangowm-tilling-202601.png)
 
-### NeoVIM
+### NeoVim
 
-![4-nvim](./assets/hyprland-nvim-202601.png)
-
-# RTM
+![nvim](assets/mangowm-nvim-202601.png)

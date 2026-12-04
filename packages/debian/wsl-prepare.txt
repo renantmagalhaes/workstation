@@ -1,0 +1,3 @@
+# Installed before anything else on WSL: a clock sync
+# (a skewed WSL clock makes apt reject the repo metadata)
+ntpsec-ntpdate
