@@ -28,4 +28,6 @@ debian)
 esac
 
 # Zen: upstream tarball into ~/.tarball-installations, launcher in ~/.local/bin (same on every distro)
-bash <(curl -s https://updates.zen-browser.app/install.sh)
+# Its installer creates ~/.local/bin without -p, so it fails for a user that has no ~/.local yet
+mkdir -p "$HOME/.local/bin" "$HOME/.local/share/applications"
+run_remote_installer bash https://updates.zen-browser.app/install.sh

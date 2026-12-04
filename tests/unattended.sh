@@ -27,11 +27,13 @@ modules=("$@")
 declare -A EXPECT=(
 	[go]="go" [node]="node yarn" [nix]="nix"
 	[brew]="brew nvim bat delta rg lazygit lazydocker gh codex gemini"
-	[vscode]="code" [zsh]="oh-my-posh fzf ~/.zshrc" [tmux]="~/.tmux.conf"
-	[kitty]="kitty ~/.config/kitty" [cli-configs]="~/.config/fastfetch" [python-tools]="pylint"
+	[vscode]="code" [zsh]="oh-my-posh ~/.zshrc" [tmux]="~/.tmux.conf"
+	[kitty]="kitty ~/.config/kitty" [browsers]="vivaldi-snapshot google-chrome zen" [cli-configs]="~/.config/fastfetch" [python-tools]="pylint"
 )
 expect=""
 for m in "${modules[@]}"; do expect+=" ${EXPECT[$m]:-}"; done
+# zsh installs fzf through brew, so only when brew is part of the run
+[[ " ${modules[*]} " == *" zsh "* && " ${modules[*]} " == *" brew "* ]] && expect+=" fzf"
 
 # What modules/base.sh would normally have installed before these run
 prereqs="sudo git curl wget ca-certificates gnupg xz-utils unzip build-essential procps file zsh tmux python3 pipx bsdutils"

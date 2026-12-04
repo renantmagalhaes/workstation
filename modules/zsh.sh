@@ -15,7 +15,7 @@ fi
 
 if [ "$DISTRO" != macos ]; then
 	# On macOS oh-my-posh comes from brew (packages/brew/macos.txt)
-	curl -s https://ohmyposh.dev/install.sh | bash -s
+	run_remote_installer bash https://ohmyposh.dev/install.sh
 fi
 
 ln -sfn "$DOTFILES_DIR/zsh/zshrc" "$HOME/.zshrc"

@@ -6,7 +6,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/../lib/common.sh"
 if has_cmd kitty; then
 	info "kitty already installed ($(command -v kitty)), skipping install"
 else
-	curl -L https://sw.kovidgoyal.net/kitty/installer.sh | sh /dev/stdin launch=n
+	run_remote_installer sh https://sw.kovidgoyal.net/kitty/installer.sh launch=n
 
 	# /usr/local/bin is on the mango session PATH; never overwrite a packaged /usr/bin/kitty
 	if [ "$DISTRO" != macos ] && [ -x "$HOME/.local/kitty.app/bin/kitty" ]; then

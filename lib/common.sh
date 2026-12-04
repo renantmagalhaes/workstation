@@ -72,6 +72,28 @@ sudo_keepalive() {
 	export _SUDO_KEEPALIVE=1
 }
 
+# run_remote_installer SHELL URL [ARGS...]: download an installer script to a temp
+# file and run it with SHELL, retrying the whole thing. Installers usually do one big
+# download a dropped connection kills; piping curl straight into a shell would also
+# run a half-downloaded script, or an empty one that "succeeds".
+run_remote_installer() {
+	local shell="$1" url="$2"
+	shift 2
+	_remote_installer_once() {
+		local script rc
+		script=$(mktemp)
+		curl -fsSL "$url" -o "$script" || {
+			rm -f "$script"
+			return 1
+		}
+		"$shell" "$script" "$@"
+		rc=$?
+		rm -f "$script"
+		return $rc
+	}
+	retry 3 _remote_installer_once "$@"
+}
+
 # ---------------------------------------------------------------------------
 # Platform detection
 # ---------------------------------------------------------------------------
