@@ -4,29 +4,73 @@
 
 ![workstation](assets/setup.png)
 
-For:
+This is not a typical dotfiles repo: it is my whole workflow (OS setup, window manager, shell, editor, tooling) in one place, kept public in case it is useful to others.
 
-- openSUSE Tumbleweed (_MangoWM_/Hyprland/Gnome)
-- Debian 13 (_MangoWM_/Gnome)
+## Supported systems
 
-### Disclaimer
+| System                | Desktop              | Script run by `install.sh` option 1 |
+| --------------------- | -------------------- | ----------------------------------- |
+| openSUSE Tumbleweed   | MangoWM + QuickShell | `OperatingSystem/2-opensuse-system.sh` |
+| Debian 13             | MangoWM + QuickShell | `OperatingSystem/0-debian-system.sh`   |
+| WSL (Debian / openSUSE) | none (CLI only)    | `OperatingSystem/wsl-deb.sh` / `wsl-zypper.sh` |
+| macOS                 | none                 | `OperatingSystem/macos.sh`             |
 
-Use the script `install.sh`. Running the scripts directly may result in system malfunction.
+The OS is detected automatically by `utils/os-selector/os-selector.sh`.
 
-# MangoWM
+## Install
+
+```bash
+git clone https://github.com/renantmagalhaes/workstation.git ~/GIT-REPOS/workstation
+cd ~/GIT-REPOS/workstation
+./install.sh
+```
+
+Use `install.sh` (do not run the other scripts directly, some depend on state set up by the previous ones). It also creates the `~/.dotfiles` symlink that every config below relies on.
+
+## Repository layout
+
+| Path               | What it is |
+| ------------------ | ---------- |
+| `install.sh`       | Entry point: menu for the full setup or individual pieces |
+| `OperatingSystem/` | Per-OS full-setup scripts (packages, repos, Docker, KVM, ...) and Nix package lists |
+| `scripts/`         | Single-purpose installers (tmux, zsh, kitty, neovim, fonts, keyd, MangoWM build/update, ...) |
+| `DevSecTools/`     | Dev, DevOps and security tool installers |
+| `dotfiles/`        | The configs, linked into `$HOME` by the scripts above (see below) |
+| `utils/`           | Optional extras and hardware-specific helpers |
+| `docs/`            | Notes for specific setups (Debian + NVIDIA, Windows, macOS) |
+| `DockerFiles/`     | Containerised Neovim |
+
+### `dotfiles/`
+
+| Folder      | Linked to                      | Installed by |
+| ----------- | ------------------------------ | ------------ |
+| `mangowm/`  | `~/.config/mango`              | `scripts/mangowm.sh` |
+| `nvim/`     | `~/.config/nvim`               | `scripts/vim.sh` |
+| `zsh/`      | `~/.zshrc`, `~/.zsh`, `~/.config/omp` | `scripts/zsh.sh` |
+| `tmux/`     | `~/.tmux.conf(.local)`         | `scripts/tmux.sh` |
+| `kitty/`    | `~/.config/kitty`              | `scripts/kitty.sh` |
+| `fastfetch/`, `btop/`, `fd/` | `~/.config/...` | OS scripts / `scripts/btop.sh`, `scripts/fd-ignore.sh` |
+
+Scripts inside the MangoWM config refer to `~/.dotfiles/mangowm/...`, which is why the `~/.dotfiles` symlink must exist.
+
+## MangoWM
+
+[MangoWM](https://github.com/mangowm/mango) is built from source by `scripts/mangowm.sh` (together with wlroots, scenefx and, on Debian, QuickShell). The bar, launcher, overview, lock screen and menu are QuickShell configs in `dotfiles/mangowm/quickshell-*`. Update it later with install option 32, from a TTY and not from inside the session.
+
+On Debian with NVIDIA hybrid graphics, see [docs/debian-nvidia](docs/debian-nvidia/README.md).
 
 ### Menu
 
-![1.general_layout](assets/hyprland-menu-202601.png)
+![menu](assets/mangowm-menu-202601.png)
 
 ### Workflow
 
-![2-terminal_and_file-manager](assets/hyprland-terminal-fileManager-202601.png)
+![terminal-and-file-manager](assets/mangowm-terminal-fileManager-202601.png)
 
-![3-Tiling_window](assets/hyprland-tilling-202601.png)
+![tiling](assets/mangowm-tilling-202601.png)
 
-### NeoVIM
+### NeoVim
 
-![4-nvim](./assets/hyprland-nvim-202601.png)
+![nvim](assets/mangowm-nvim-202601.png)
 
 # RTM

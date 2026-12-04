@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Mouse battery level checker for MangoWM/Wayland with mako notifications
+# Mouse battery level checker for MangoWM/Wayland
 # Uses upower which works on Wayland, with fallback to solaar for Logitech mice
 set -euo pipefail
 
@@ -23,7 +23,7 @@ fi
 # 2.4G receiver). Confirmed via ~2 days of logged samples that its report is a static
 # cached value, not a live battery reading - see the file's header comment.
 
-# Create notification with mako progress bar
+# Create notification with a progress bar
 if [ -n "$mouse_battery" ]; then
     # Determine icon and urgency based on battery level
     if [ "$mouse_battery" -ge 80 ]; then
@@ -48,14 +48,14 @@ if [ -n "$mouse_battery" ]; then
         status=" (Critical!)"
     fi
     
-    # Map battery level to mako progress bar (0..100)
+    # Map battery level to the progress bar hint (0..100)
     bar_val="$mouse_battery"
     (( bar_val > 100 )) && bar_val=100
     
     title="Mouse Battery"
     body="🖱️ ${mouse_battery}%${status}"
     
-    # Send notification with mako progress bar and synchronous tag to replace previous notifications
+    # Send notification with progress bar and synchronous tag to replace previous notifications
     notify-send \
         --app-name="Mouse Battery" \
         --icon="$icon" \

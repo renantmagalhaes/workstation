@@ -1,5 +1,5 @@
 #!/bin/bash
-# Wrapper script to ensure polkit works from Hyprland keybinds
+# Wrapper script to ensure polkit works from MangoWM keybinds
 # This ensures the environment is properly set for GUI authentication
 
 # Get environment from the current user session

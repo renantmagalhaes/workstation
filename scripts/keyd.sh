@@ -56,4 +56,4 @@ echo "[-] Disabling keyd from general boot target..."
 sudo systemctl disable keyd.service
 
 echo "[+] Done! You can now add the following to your window manager configuration:"
-echo "    exec-once = sudo systemctl start keyd.service"
+echo "    exec_once=sudo systemctl start keyd.service"

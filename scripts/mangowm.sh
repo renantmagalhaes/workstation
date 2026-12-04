@@ -4,6 +4,8 @@
 # Builds wlroots, scenefx, mangowm, and quickshell (Debian) from source,
 # plus whichever of wayland/wayland-protocols/libdrm/xkbcommon/pixman the distro's
 # own packages are too old to satisfy (each is version-gated, see below).
+# Also installs the runtime dependencies dotfiles/mangowm uses. Meant to run after
+# the full workstation setup (os-selector.sh), which provides nix, flatpak/CopyQ and kitty.
 #
 
 set -e
@@ -56,13 +58,14 @@ if [ "$OS" = "opensuse" ]; then
   echo "🔄 Refreshing zypper repositories..."
   sudo zypper refresh
 
-  echo "📦 Installing exact openSUSE dependencies and apps..."
+  echo "📦 Installing build dependencies (wlroots, scenefx, mango)..."
   sudo zypper install -y \
     wayland-devel \
     wayland-protocols-devel \
     libinput-devel \
     libdrm-devel \
     libxkbcommon-devel \
+    libxkbregistry-devel \
     libpixman-1-0-devel \
     libdisplay-info-devel \
     libliftoff-devel \
@@ -72,74 +75,81 @@ if [ "$OS" = "opensuse" ]; then
     pcre2-devel \
     xwayland-devel \
     libxcb-devel \
+    xcb-util-cursor-devel \
     systemd-devel \
     libgbm-devel \
     glslang-devel \
     vulkan-devel \
     cJSON-devel \
-    meson \
-    ninja \
-    git \
-    gcc \
-    gcc-c++ \
-    pkgconf-pkg-config \
-    gtkmm3-devel \
-    glibmm2_4-devel \
-    jsoncpp-devel \
-    libsigc++2-devel \
-    libnl3-devel \
-    libupower-glib-devel \
     pipewire-devel \
-    playerctl-devel \
-    libpulse-devel \
-    libmpdclient-devel \
-    libxkbregistry-devel \
-    gtk-layer-shell-devel \
-    wireplumber-devel \
-    libdbusmenu-gtk3-devel \
     libexpat-devel \
     libffi-devel \
     libxml2-devel \
     libpciaccess-devel \
     bison \
+    meson \
+    ninja \
+    git \
+    gcc \
+    gcc-c++ \
+    pkgconf-pkg-config
+
+  # Packages dotfiles/mangowm calls at runtime
+  echo "📦 Installing runtime dependencies..."
+  sudo zypper install -y \
     quickshell \
-    playerctl \
-    pavucontrol \
+    awww \
+    swaybg \
     hyprlock \
-    blueman \
-    nwg-displays \
-    hypridle \
-    libevdev-devel \
-    evtest \
-    swappy \
     grim \
     slurp \
+    swappy \
     wl-clipboard \
-    pamixer \
-    wireplumber \
-    lxappearance \
-    NetworkManager-applet \
-    papirus-icon-theme \
-    pasystray \
-    mate-polkit \
-    libnotify-devel \
-    libnotify-tools \
-    gnome-calendar \
     cliphist \
-    nautilus \
-    xcb-util-cursor-devel \
-    hyprshot \
-    hyprpicker \
-    awww \
-    wlrctl \
     wlr-randr \
+    wtype \
+    xdotool \
+    ImageMagick \
+    jq \
+    curl \
+    sensors \
+    pciutils \
+    acl \
+    upower \
+    bluez \
+    NetworkManager \
+    power-profiles-daemon \
+    wireplumber \
+    pulseaudio-utils \
+    pamixer \
+    playerctl \
+    libnotify-tools \
+    mate-polkit \
+    xdg-desktop-portal \
+    xdg-desktop-portal-gtk \
     xdg-desktop-portal-wlr \
-    kitty
+    xdg-utils \
+    flatpak \
+    kdeconnect-kde \
+    nautilus \
+    lxappearance \
+    kvantum-qt6 \
+    kvantum-manager \
+    papirus-icon-theme \
+    breeze5-cursors \
+    sassc \
+    python3
+
+  # Names that depend on the current python / font packaging; install one by one
+  # so a renamed package only warns instead of aborting the whole setup.
+  for pkg in python3-evdev NetworkManager-connection-editor pipewire-pulseaudio 'font(inter)' 'font(adwaitasans)'; do
+    sudo zypper install -y "$pkg" || echo "⚠️ Could not install $pkg, install it manually"
+  done
 elif [ "$OS" = "debian" ]; then
   echo "🔄 Refreshing apt repositories..."
   sudo apt-get update
 
-  echo "📦 Installing exact Debian dependencies..."
+  echo "📦 Installing build dependencies (wlroots, scenefx, mango, quickshell)..."
   sudo apt-get install -y \
     build-essential \
     cmake \
@@ -188,20 +198,7 @@ elif [ "$OS" = "debian" ]; then
     libpolkit-gobject-1-dev \
     libpolkit-agent-1-dev \
     libglib2.0-dev \
-    libglibmm-2.4-dev \
-    libgtkmm-3.0-dev \
-    libjsoncpp-dev \
-    libsigc++-2.0-dev \
-    libnl-3-dev \
-    libnl-genl-3-dev \
-    libupower-glib-dev \
-    libplayerctl-dev \
-    libpulse-dev \
-    libmpdclient-dev \
     libxkbregistry-dev \
-    libgtk-layer-shell-dev \
-    libwireplumber-0.5-dev \
-    libdbusmenu-gtk3-dev \
     libexpat1-dev \
     libffi-dev \
     libxml2-dev \
@@ -220,43 +217,63 @@ elif [ "$OS" = "debian" ]; then
     qt6-wayland-dev \
     qt6-svg-dev \
     bison \
-    qt6-wayland-private-dev \
-    wlrctl \
-    wlr-randr \
-    xdg-desktop-portal-wlr \
-    swappy \
+    qt6-wayland-private-dev
+
+  # Packages dotfiles/mangowm calls at runtime.
+  # The qml6-module-* packages are what the QuickShell configs import; a source build
+  # of quickshell does not pull them in.
+  echo "📦 Installing runtime dependencies..."
+  sudo apt-get install -y \
+    qml6-module-qtquick \
+    qml6-module-qtquick-window \
+    qml6-module-qtquick-layouts \
+    qml6-module-qtquick-controls \
+    qml6-module-qtquick-effects \
+    qml6-module-qtquick-shapes \
+    qml6-module-qtqml-workerscript \
+    qml6-module-qt-labs-folderlistmodel \
     swaybg \
-    cliphist \
-    playerctl \
-    pamixer \
-    libnotify-bin \
-    kdeconnect \
-    mate-polkit \
     swaylock \
+    slurp \
+    swappy \
+    wl-clipboard \
+    cliphist \
+    wlr-randr \
     wtype \
     xdotool \
-    xclip \
     imagemagick \
-    python3-evdev \
-    python3-gi \
-    python3-dbus \
-    python3-pyudev \
-    python3-requests \
-    gir1.2-gtklayershell-0.1 \
-    slurp \
-    wl-clipboard \
     jq \
     curl \
     lm-sensors \
     pciutils \
-    psmisc \
     acl \
-    pulseaudio-utils \
-    pipewire-bin \
     upower \
-    power-profiles-daemon \
     bluez \
-    network-manager
+    network-manager \
+    nm-connection-editor \
+    power-profiles-daemon \
+    wireplumber \
+    pipewire-pulse \
+    pulseaudio-utils \
+    pamixer \
+    playerctl \
+    libnotify-bin \
+    mate-polkit \
+    xdg-desktop-portal \
+    xdg-desktop-portal-gtk \
+    xdg-desktop-portal-wlr \
+    xdg-utils \
+    flatpak \
+    kdeconnect \
+    nautilus \
+    lxappearance \
+    qt-style-kvantum \
+    papirus-icon-theme \
+    breeze-cursor-theme \
+    fonts-inter \
+    sassc \
+    python3 \
+    python3-evdev
 
   # Debian ships grim 1.4.0, which lacks -T (per-toplevel capture) used by the overview previews.
   # Nix provides grim >= 1.5.0.
@@ -275,6 +292,19 @@ elif [ "$OS" = "debian" ]; then
   else
     echo "⚠️ nix not found: install nix, then run 'nix profile add nixpkgs#grim nixpkgs#awww' and link them into /usr/local/bin"
   fi
+fi
+
+# GTK theme set by GTK_THEME in envs.conf
+if [ -d "$HOME/.themes/Graphite-Dark" ] || [ -d /usr/share/themes/Graphite-Dark ]; then
+  echo "ℹ️ Graphite GTK theme already installed, skipping."
+else
+  echo "🎨 Installing Graphite GTK theme..."
+  if [ -d "$CORE_DIR/Graphite-gtk-theme" ]; then
+    git -C "$CORE_DIR/Graphite-gtk-theme" pull
+  else
+    git clone https://github.com/vinceliuice/Graphite-gtk-theme.git "$CORE_DIR/Graphite-gtk-theme"
+  fi
+  bash "$CORE_DIR/Graphite-gtk-theme/install.sh" --tweaks black normal rimless
 fi
 
 # Homebrew (linuxbrew) path cleanup and pkg-config sanitization

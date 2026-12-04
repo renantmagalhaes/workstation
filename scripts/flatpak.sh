@@ -25,7 +25,7 @@ sudo flatpak install -y flathub tv.plex.PlexDesktop
 ## VLC media player (bundled with codecs)
 sudo flatpak install -y flathub org.videolan.VLC
 
-## CopyQ - Clipboard manager (used by mangoWM, Hyprland & niri dotfiles; native Wayland via portal)
+## CopyQ - Clipboard manager (used by the MangoWM dotfiles; native Wayland via portal)
 ## Requires xdg-desktop-portal installed on the host for global shortcuts on Wayland.
 sudo flatpak install -y flathub com.github.hluk.copyq
 

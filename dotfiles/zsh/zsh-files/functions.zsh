@@ -463,42 +463,9 @@ git-open-remote() {
   fi
 }
 
-# Ensure noglob is applied *before* Zsh expands arguments
-# Force Zsh to disable globbing before anything reaches _scp
-# alias scp='noglob _scp'
-
-# Smart SCP wrapper
-# alias scp='noglob _scp'
-
-# _scp() {
-#   for arg in "$@"; do
-#     if [[ "$arg" == *:* && "$arg" == *[\~\*]* ]]; then
-#       echo "⚠️  Warning: Remote path '$arg' contains unquoted '~' or '*'"
-#       echo "👉  Use quotes like: scp 'user@host:~/path/*' ."
-#       break
-#     fi
-#   done
-#
-#   command scp "$@"
-# }
-# # Smart CP function
-# alias cp='noglob _cp'
-
-# _cp() {
-#   for arg in "$@"; do
-#     if [[ "$arg" == *[\~\*]* ]]; then
-#       echo "⚠️  Warning: Argument '$arg' contains unquoted '~' or '*'"
-#       echo "👉  Use quotes like: cp '~/folder/*' ./backup/"
-#       break
-#     fi
-#   done
-
-#   command cp "$@"
-# }
 # A multi-purpose cd command with a powerful fzf-based menu.
-# This definitive version automatically includes subdirectories from your zoxide history,
-# AND allows for a deep filesystem search with Ctrl+F.
-# A multi-purpose cd command with a powerful fzf-based menu.
+# Automatically includes subdirectories from your zoxide history,
+# and allows for a deep filesystem search with Ctrl+F.
 # _CD_ACTIVE guards against chpwd hooks re-entering this function (e.g. enhancd).
 typeset -g _CD_ACTIVE=0
 typeset -g _CD_SCORE_FILE="${HOME}/.local/share/zsh/cd_scores.db"
@@ -510,6 +477,9 @@ typeset -g _CD_SCORES_VALIDATED=0
 
 # Initialize the score database if it doesn't exist, and prune/merge duplicate or relative paths
 _cd_init_scores() {
+    # Re-set if empty (e.g. functions restored without globals); an empty path
+    # made every caller write a stray ".tmp" into the current directory.
+    : "${_CD_SCORE_FILE:=${HOME}/.local/share/zsh/cd_scores.db}"
     local score_dir="${_CD_SCORE_FILE%/*}"
     [[ ! -d "$score_dir" ]] && mkdir -p "$score_dir"
     [[ ! -f "$_CD_SCORE_FILE" ]] && touch "$_CD_SCORE_FILE"

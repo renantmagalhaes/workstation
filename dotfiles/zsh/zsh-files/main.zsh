@@ -11,60 +11,53 @@ check_cmd() {
 os_check=$(uname -s | tr '[:upper:]' '[:lower:]')
 
 # GUI-launched terminals do not necessarily inherit the PATH prepared by a
-# login shell. Make Home Manager/Nix profile packages available to every Zsh
-# session, including Alacritty started from a desktop launcher.
+# login shell. Make Nix profile packages available to every Zsh session,
+# including terminals started from a desktop launcher.
 case ":$PATH:" in
   *":$HOME/.nix-profile/bin:"*) ;;
   *) [[ -d "$HOME/.nix-profile/bin" ]] && export PATH="$HOME/.nix-profile/bin:$PATH" ;;
 esac
 
-# macos_check/linux_check: legacy-named lowercase uname first-field,
-# kept for aliases.zsh's branching. Defined once here since this file
-# loads first on both the legacy zshrc path and the NixOS home-manager path.
+# macos_check/linux_check: lowercase uname first-field, used by aliases.zsh's branching.
 macos_check=$(uname -a | awk '{print $1}' | awk '{print tolower($0)}')
 linux_check=$(uname -a | awk '{print $1}' | awk '{print tolower($0)}')
 
 # =====================
 # Oh My Zsh Plugins
 # =====================
-# Only set plugins array if NOT on NixOS (Home Manager handles this on NixOS)
-if [[ ! -f /etc/NIXOS ]]; then
-  plugins=(
-    git
-    kubectl
-    zsh-completions
-    colored-man-pages
-    colorize
-    docker
-    docker-compose
-    tmux
-    virtualenv
-    git-auto-fetch
-    aws
-    sudo
-    copyfile
-    copybuffer
-    copypath
-    systemadmin
-    rsync
-    fzf
-    fzf-tab
-  )
-fi
+plugins=(
+  git
+  kubectl
+  zsh-completions
+  colored-man-pages
+  colorize
+  docker
+  docker-compose
+  tmux
+  virtualenv
+  git-auto-fetch
+  aws
+  sudo
+  copyfile
+  copybuffer
+  copypath
+  systemadmin
+  rsync
+  fzf
+  fzf-tab
+)
 
 # =====================
 # Custom Plugins
 # =====================
 ZSH_CUSTOM="${ZSH_CUSTOM:-$ZSH/custom}"
 
-# zsh-autopair (not part of OMZ) - Only manually source if NOT on NixOS
-if [[ ! -f /etc/NIXOS ]]; then
-  if [[ -r $ZSH_CUSTOM/plugins/zsh-autopair/autopair.zsh ]]; then
-    source $ZSH_CUSTOM/plugins/zsh-autopair/autopair.zsh
-  fi
+# zsh-autopair (not part of OMZ)
+if [[ -r $ZSH_CUSTOM/plugins/zsh-autopair/autopair.zsh ]]; then
+  source $ZSH_CUSTOM/plugins/zsh-autopair/autopair.zsh
 fi
 
-# Oh My Zsh owns fzf initialization on both the legacy and Home Manager paths.
+# Oh My Zsh owns fzf initialization.
 # Loading `fzf --zsh` here as well duplicates its key bindings and completions.
 
 # =====================
@@ -96,7 +89,7 @@ alias drop_cache="sudo sh -c \"echo 3 > /proc/sys/vm/drop_caches && swapoff -a &
 # =====================
 # Completion cache and preferences
 # =====================
-# Oh My Zsh (and Home Manager on NixOS) initializes `compinit` later in the
+# Oh My Zsh initializes `compinit` later in the
 # startup sequence. Do not run it here as well: rebuilding the completion
 # table twice is the largest part of shell startup time.
 ZSH_CACHE_DIR="${ZDOTDIR:-$HOME}/.zsh_cache"
@@ -116,8 +109,7 @@ zstyle ':completion:*' cache-path "${ZSH_CACHE_DIR}/zcache"
 # fzf-tab config (Reliable Full-Width Layout)
 # ==========================================
 
-# We DO NOT set 'fzf-command'. This forces fzf-tab to use its default, stable layout.
-#zstyle ':fzf-tab:*' fzf-command ftb-tmux-popup
+# 'fzf-command' is deliberately left unset so fzf-tab keeps its default, stable layout.
 
 # Set the preview command for the 'cd' completion.
 zstyle ':fzf-tab:complete:cd:*' fzf-preview 'lsd -a --tree --depth=1 $realpath || ls -la $realpath'
@@ -182,10 +174,8 @@ elif [[ $os_check == "linux" ]]; then
   # -----------------
   export PATH="$HOME/.local/bin:/usr/sbin:/usr/share/code/bin:$HOME/.cargo/bin:$HOME/.local/share/nvim/mason/bin:$HOME/go/bin:$PATH"
 
-  # Linuxbrew (Only load if present AND not on NixOS)
-  if [[ ! -f /etc/NIXOS ]]; then
-    [[ -x "/home/linuxbrew/.linuxbrew/bin/brew" ]] && eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"
-  fi
+  # Linuxbrew (only if present)
+  [[ -x "/home/linuxbrew/.linuxbrew/bin/brew" ]] && eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"
 
   # -----------------
   # WSL-specific logic
@@ -216,32 +206,6 @@ elif [[ $os_check == "linux" ]]; then
         "$bin" -n --remote "wsl+${WSL_DEFAULT_DISTRO}" "${args[@]}"
       }
     fi
-
-    # -----------------
-    # Explicit aliases (SECURITY-FIRST)
-    # -----------------
-
-    # code() {
-    #   local bin="$WIN_HOME/AppData/Local/Programs/Microsoft VS Code/bin/code"
-    #   if [ -x "$bin" ]; then
-    #     "$bin" "$@"
-    #   else
-    #     echo "❌ VS Code not found at expected location" >&2
-    #     return 127
-    #   fi
-    # }
-    #
-    # cursor() {
-    #   local bin="$WIN_HOME/AppData/Local/Programs/cursor/resources/app/bin/cursor"
-    #   if [ -x "$bin" ]; then
-    #     "$bin" "$@"
-    #   else
-    #     echo "❌ Cursor not found at expected location" >&2
-    #     return 127
-    #   fi
-    # }
-
-
   fi
 
 else
@@ -252,10 +216,3 @@ fi
 
 # Prefer system tools
 export PATH="/usr/bin:/bin:$PATH"
-
-
-# # =====================
-# # NIX load
-# # =====================
-# if [ -e $HOME/.nix-profile/etc/profile.d/nix.sh ]; then . $HOME/.nix-profile/etc/profile.d/nix.sh; fi # added by Nix installer
-#
