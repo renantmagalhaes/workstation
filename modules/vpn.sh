@@ -13,7 +13,7 @@ read -rp "Choice [1-3]: " choice
 
 case "$choice" in
 1)
-	sh <(curl -sSf https://downloads.nordcdn.com/apps/linux/install.sh)
+	run_remote_installer sh https://downloads.nordcdn.com/apps/linux/install.sh
 	pkg_install nordvpn-gui
 	sudo usermod -aG nordvpn "$USER"
 	sudo systemctl enable --now nordvpnd.service

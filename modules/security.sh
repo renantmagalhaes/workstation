@@ -18,7 +18,7 @@ brew install rustscan
 # go_tool BIN PATH: go install into ~/go/bin, move BIN to /usr/local/bin.
 # A failing tool only warns so the rest still get installed.
 go_tool() {
-	if go install -v "$2" && sudo mv "$HOME/go/bin/$1" /usr/local/bin/; then
+	if retry 3 go install -v "$2" && sudo mv "$HOME/go/bin/$1" /usr/local/bin/; then
 		ok "$1"
 	else
 		warn "Failed to install $1 ($2)"
@@ -55,11 +55,11 @@ sudo ln -sf "$CORE_DIR/dnsrecon/dnsrecon.py" /usr/local/bin/dnsrecon
 # pspy
 pspy_url=$(curl --silent "https://api.github.com/repos/DominicBreuker/pspy/releases/latest" |
 	grep browser_download_url | grep -m 1 pspy64 | awk '{print $2}' | tr -d '"')
-sudo wget "$pspy_url" -O /usr/local/bin/pspy64
+retry 3 sudo wget "$pspy_url" -O /usr/local/bin/pspy64
 sudo chmod +x /usr/local/bin/pspy64
 
 # Findomain
-sudo wget https://github.com/findomain/findomain/releases/latest/download/findomain-linux -O /usr/local/bin/findomain
+retry 3 sudo wget https://github.com/findomain/findomain/releases/latest/download/findomain-linux -O /usr/local/bin/findomain
 sudo chmod +x /usr/local/bin/findomain
 
 # Burp Suite Community

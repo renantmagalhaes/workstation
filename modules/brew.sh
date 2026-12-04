@@ -6,7 +6,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/../lib/common.sh"
 load_brew
 if ! has_cmd brew; then
 	# NONINTERACTIVE: no "Press RETURN" prompt; uses the sudo timestamp from sudo_keepalive
-	NONINTERACTIVE=1 /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+	NONINTERACTIVE=1 run_remote_installer bash https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh
 	if [ "$DISTRO" = macos ]; then
 		shellenv='eval "$(/opt/homebrew/bin/brew shellenv)"'
 		rc_files=("$HOME/.zprofile")

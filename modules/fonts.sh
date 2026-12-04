@@ -11,7 +11,7 @@ mkdir -p "$FONTS_DIR" "$HOME/.config/fontconfig/conf.d"
 
 # Powerline fonts
 if [ ! -d "$CORE_DIR/fonts" ]; then
-	git clone https://github.com/powerline/fonts.git "$CORE_DIR/fonts"
+	retry 3 _clone_fresh https://github.com/powerline/fonts.git "$CORE_DIR/fonts"
 fi
 bash "$CORE_DIR/fonts/install.sh"
 
@@ -20,7 +20,7 @@ wget https://github.com/powerline/powerline/raw/develop/font/10-powerline-symbol
 
 # Awesome terminal fonts
 if [ ! -d "$CORE_DIR/awesome-terminal-fonts" ]; then
-	git clone https://github.com/gabrielelana/awesome-terminal-fonts.git "$CORE_DIR/awesome-terminal-fonts"
+	retry 3 _clone_fresh https://github.com/gabrielelana/awesome-terminal-fonts.git "$CORE_DIR/awesome-terminal-fonts"
 	(cd "$CORE_DIR/awesome-terminal-fonts" && git checkout -b emoji_fix HEAD~1)
 fi
 sh -c "$CORE_DIR/awesome-terminal-fonts/install.sh"
@@ -57,12 +57,12 @@ unzip -o "$FONTS_DIR/Iosevka.zip" -d "$FONTS_DIR/"
 
 # SFMono-Nerd-Font-Ligaturized
 rm -rf /tmp/SFMono-Nerd-Font-Ligaturized
-git clone https://github.com/shaunsingh/SFMono-Nerd-Font-Ligaturized.git /tmp/SFMono-Nerd-Font-Ligaturized
+retry 3 _clone_fresh https://github.com/shaunsingh/SFMono-Nerd-Font-Ligaturized.git /tmp/SFMono-Nerd-Font-Ligaturized
 cp /tmp/SFMono-Nerd-Font-Ligaturized/*.otf "$FONTS_DIR/"
 
 # SFMono-Nerd-Font
 rm -rf /tmp/SFMono-Nerd-Font
-git clone https://github.com/rtm0x00/SF-Mono-Nerd-Font.git /tmp/SFMono-Nerd-Font
+retry 3 _clone_fresh https://github.com/rtm0x00/SF-Mono-Nerd-Font.git /tmp/SFMono-Nerd-Font
 cp /tmp/SFMono-Nerd-Font/*.otf "$FONTS_DIR/"
 
 # Maple font

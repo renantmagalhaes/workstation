@@ -23,13 +23,13 @@ checkout_source() {
 	local name="$1" url="$2" ref="$3" dir="$CORE_DIR/$1"
 	ensure_core_dir
 	if [ -d "$dir" ]; then
-		git -C "$dir" fetch --all
+		retry 3 git -C "$dir" fetch --all
 		git -C "$dir" checkout "$ref"
 		if [ "$ref" = master ] || [ "$ref" = main ]; then
-			git -C "$dir" pull
+			retry 3 git -C "$dir" pull
 		fi
 	else
-		git clone "$url" "$dir"
+		retry 3 _clone_fresh "$url" "$dir"
 		git -C "$dir" checkout "$ref"
 	fi
 	# A previous `sudo ninja install` can leave root-owned files in build/

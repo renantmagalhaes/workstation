@@ -17,10 +17,8 @@ require_cmd tmux base
 ln -sfn "$DOTFILES_DIR/tmux/tmux.conf" "$HOME/.tmux.conf"
 ln -sfn "$DOTFILES_DIR/tmux/tmux.conf.local" "$HOME/.tmux.conf.local"
 
-if [ ! -d "$HOME/.tmux/plugins/tpm" ]; then
-	mkdir -p "$HOME/.tmux/plugins"
-	git clone https://github.com/tmux-plugins/tpm "$HOME/.tmux/plugins/tpm"
-fi
+mkdir -p "$HOME/.tmux/plugins"
+clone_or_pull https://github.com/tmux-plugins/tpm "$HOME/.tmux/plugins/tpm"
 
 if tmux start-server && tmux source-file "$HOME/.tmux.conf"; then
 	bash "$HOME/.tmux/plugins/tpm/scripts/install_plugins.sh"

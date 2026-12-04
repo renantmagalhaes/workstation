@@ -6,7 +6,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/../lib/common.sh"
 case "$DISTRO" in
 opensuse) pkg_install_group node ;;
 debian)
-	curl -fsSL https://deb.nodesource.com/setup_current.x | sudo -E bash -
+	run_remote_installer "sudo -E bash" https://deb.nodesource.com/setup_current.x
 	pkg_install nodejs
 	;;
 *) die "node: unsupported distro '$DISTRO'" ;;

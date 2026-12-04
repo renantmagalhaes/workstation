@@ -20,6 +20,26 @@ export DEBIAN_FRONTEND=noninteractive # apt / debconf questions take their defau
 export NEEDRESTART_MODE=a             # needrestart restarts services instead of asking
 export GIT_TERMINAL_PROMPT=0          # a missing/private repo fails instead of asking for credentials
 
+# Flaky connections: make every curl and wget started from here retry, including the
+# downloads inside third-party installers (Zen, Nix, kitty, ...) that we can't edit.
+# The user's own ~/.curlrc / ~/.wgetrc are copied in first so their settings still apply.
+# (sudo drops these variables; root downloads use `retry` explicitly.)
+if [ -z "${_DOWNLOAD_RETRIES:-}" ]; then
+	_rc_dir=$(mktemp -d "${TMPDIR:-/tmp}/workstation-net.XXXXXX")
+	{
+		[ -f "$HOME/.curlrc" ] && cat "$HOME/.curlrc"
+		printf '%s\n' "retry = 5" "retry-delay = 5" "retry-all-errors" "connect-timeout = 30"
+	} >"$_rc_dir/.curlrc"
+	{
+		[ -f "$HOME/.wgetrc" ] && cat "$HOME/.wgetrc"
+		printf '%s\n' "tries = 5" "waitretry = 5" "retry_connrefused = on" "timeout = 60"
+	} >"$_rc_dir/wgetrc"
+	export CURL_HOME="$_rc_dir" WGETRC="$_rc_dir/wgetrc"
+	export HOMEBREW_CURL_RETRIES=5 # brew's own curl calls
+	export _DOWNLOAD_RETRIES=1
+	unset _rc_dir
+fi
+
 # ---------------------------------------------------------------------------
 # Output
 # ---------------------------------------------------------------------------
@@ -73,11 +93,13 @@ sudo_keepalive() {
 }
 
 # run_remote_installer SHELL URL [ARGS...]: download an installer script to a temp
-# file and run it with SHELL, retrying the whole thing. Installers usually do one big
+# file and run it with SHELL ("bash", "sh", "sudo -E bash", ...), retrying the whole thing. Installers usually do one big
 # download a dropped connection kills; piping curl straight into a shell would also
 # run a half-downloaded script, or an empty one that "succeeds".
 run_remote_installer() {
-	local shell="$1" url="$2"
+	local -a shell
+	read -ra shell <<<"$1"
+	local url="$2"
 	shift 2
 	_remote_installer_once() {
 		local script rc
@@ -86,7 +108,8 @@ run_remote_installer() {
 			rm -f "$script"
 			return 1
 		}
-		"$shell" "$script" "$@"
+		chmod a+r "$script"
+		"${shell[@]}" "$script" "$@"
 		rc=$?
 		rm -f "$script"
 		return $rc
@@ -154,10 +177,21 @@ link_config() {
 # clone_or_pull URL DEST
 clone_or_pull() {
 	if [ -d "$2/.git" ]; then
-		git -C "$2" pull --ff-only || true
+		retry 3 git -C "$2" pull --ff-only || true
+	elif [ -e "$2" ]; then
+		warn "$2 exists but isn't a git checkout; leaving it alone"
 	else
-		git clone "$1" "$2"
+		retry 3 _clone_fresh "$1" "$2"
 	fi
+}
+
+# _clone_fresh URL DEST: clone; on failure remove the partial checkout it left (DEST
+# didn't exist before, see clone_or_pull) so the next attempt starts clean
+_clone_fresh() {
+	git clone "$1" "$2" || {
+		rm -rf "$2"
+		return 1
+	}
 }
 
 load_nix() {
@@ -212,13 +246,14 @@ pkg_add_list_repos() {
 # locally are kept, new ones take the package default. Also installs local .deb files.
 apt_get() {
 	sudo DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a apt-get -y \
+		-o Acquire::Retries=5 \
 		-o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold "$@"
 }
 
 pkg_refresh() {
 	[ -n "${_PKG_REFRESHED:-}" ] && return 0
 	case "$DISTRO" in
-	opensuse) sudo zypper --non-interactive refresh ;;
+	opensuse) retry 3 sudo zypper --non-interactive refresh ;;
 	debian) apt_get update ;;
 	esac
 	export _PKG_REFRESHED=1
@@ -237,10 +272,10 @@ pkg_install() {
 	case "$DISTRO" in
 	opensuse)
 		if [ ${#pkgs[@]} -gt 0 ]; then
-			sudo zypper --non-interactive install -y --auto-agree-with-licenses "${pkgs[@]}"
+			retry 3 sudo zypper --non-interactive install -y --auto-agree-with-licenses "${pkgs[@]}"
 		fi
 		if [ ${#patterns[@]} -gt 0 ]; then
-			sudo zypper --non-interactive install -y --auto-agree-with-licenses -t pattern "${patterns[@]}"
+			retry 3 sudo zypper --non-interactive install -y --auto-agree-with-licenses -t pattern "${patterns[@]}"
 		fi
 		;;
 	debian)
@@ -294,7 +329,7 @@ flatpak_install_group() {
 	sudo flatpak remote-add --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
 	local apps
 	mapfile -t apps < <(pkg_list "$PACKAGES_DIR/flatpak/$1.txt")
-	sudo flatpak install -y --noninteractive flathub "${apps[@]}"
+	retry 3 sudo flatpak install -y --noninteractive flathub "${apps[@]}"
 }
 
 # ---------------------------------------------------------------------------

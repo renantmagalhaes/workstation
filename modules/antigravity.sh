@@ -5,6 +5,7 @@
 # Antigravity IDE, and Antigravity CLI directly from the official website.
 #
 set -euo pipefail
+source "$(dirname "${BASH_SOURCE[0]}")/../lib/common.sh"
 
 echo "========================================="
 echo " Installing Google Antigravity Suite"
@@ -27,11 +28,11 @@ echo "IDE URL:         $IDE_URL"
 
 # 2. Download and install the Antigravity CLI (agy)
 echo "📥 Installing/Updating Antigravity CLI (agy)..."
-curl -fsSL https://antigravity.google/cli/install.sh | sudo bash -s -- --dir /usr/local/bin
+run_remote_installer "sudo bash" https://antigravity.google/cli/install.sh --dir /usr/local/bin
 
 # 3. Setup Icons
 echo "🎨 Fetching Antigravity icon..."
-sudo wget -q -O /usr/share/pixmaps/antigravity.png https://antigravity.google/assets/image/antigravity-logo.png
+retry 3 sudo wget -q -O /usr/share/pixmaps/antigravity.png https://antigravity.google/assets/image/antigravity-logo.png
 
 # 4. Download and Install Antigravity Desktop / Hub
 if [ -n "$HUB_URL" ]; then
