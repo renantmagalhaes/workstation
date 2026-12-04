@@ -11,9 +11,11 @@ opensuse)
 	pkg_install code
 	;;
 debian)
-	# The .deb registers Microsoft's apt repo for later updates
+	# The .deb registers Microsoft's apt repo for later updates; answer its debconf
+	# question up front so the install doesn't stop to ask
+	echo "code code/add-microsoft-repo boolean true" | sudo debconf-set-selections
 	wget 'https://go.microsoft.com/fwlink/?LinkID=760868' -O /tmp/vscode.deb
-	sudo dpkg -i /tmp/vscode.deb || sudo apt-get -f install -y
+	apt_get install /tmp/vscode.deb
 	rm -f /tmp/vscode.deb
 	if [ -f /etc/apt/sources.list.d/vscode.list ]; then
 		sudo sed -i 's/,arm64,armhf//g' /etc/apt/sources.list.d/vscode.list

@@ -19,4 +19,4 @@ g delta.line-numbers true
 g merge.conflictstyle diff3
 g diff.colorMoved default
 
-git config --global --list
+git --no-pager config --global --list

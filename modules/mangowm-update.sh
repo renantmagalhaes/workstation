@@ -17,8 +17,12 @@ fi
 build_meson mango "$MANGO_REPO" main
 ok "mangowm updated"
 
-echo
-read -rp "⚠️  A restart is required to apply the update. Restart now? (y/N): " choice
+# Only ask when someone is at the keyboard; unattended runs just print the reminder
+choice=n
+if [ -t 0 ]; then
+	echo
+	read -rp "⚠️  A restart is required to apply the update. Restart now? (y/N): " choice
+fi
 if [[ "$choice" =~ ^[Yy](es)?$ ]]; then
 	sudo reboot
 else

@@ -17,7 +17,7 @@ debian)
 		sudo gpg --dearmour --yes -o /usr/share/keyrings/oracle_vbox_2016.gpg
 	echo "deb [arch=amd64 signed-by=/usr/share/keyrings/oracle_vbox_2016.gpg] http://download.virtualbox.org/virtualbox/debian $codename contrib" |
 		sudo tee /etc/apt/sources.list.d/virtualbox.list >/dev/null
-	sudo apt-get update
+	apt_get update
 	pkg_install virtualbox-7.2 || warn "VirtualBox 7.2 not available for $codename"
 	;;
 esac

@@ -5,6 +5,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/../lib/common.sh"
 
 require_not_root
 [ "$DISTRO" = macos ] || die "macos profile: macOS only"
+sudo_keepalive
 ensure_dotfiles_link
 ensure_core_dir
 

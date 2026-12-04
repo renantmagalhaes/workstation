@@ -13,6 +13,13 @@ MODULES_DIR="$REPO_DIR/modules"
 PACKAGES_DIR="$REPO_DIR/packages"
 CORE_DIR="$HOME/GIT-REPOS/CORE"
 
+# Unattended: nothing the modules run may stop and wait for the keyboard.
+# (sudo strips most of these, so apt_get passes them again explicitly.)
+export NONINTERACTIVE=1               # Homebrew installer
+export DEBIAN_FRONTEND=noninteractive # apt / debconf questions take their defaults
+export NEEDRESTART_MODE=a             # needrestart restarts services instead of asking
+export GIT_TERMINAL_PROMPT=0          # a missing/private repo fails instead of asking for credentials
+
 # ---------------------------------------------------------------------------
 # Output
 # ---------------------------------------------------------------------------
@@ -26,6 +33,17 @@ die() {
 
 has_cmd() { command -v "$1" >/dev/null 2>&1; }
 
+# retry N CMD...: run CMD up to N times (for downloads that fail on a flaky connection)
+retry() {
+	local n="$1" i
+	shift
+	for ((i = 1; i <= n; i++)); do
+		"$@" && return 0
+		[ "$i" -lt "$n" ] && warn "Attempt $i/$n failed: $*; retrying in 10s" && sleep 10
+	done
+	return 1
+}
+
 # require_cmd CMD MODULE: stop with a pointer to the module that provides CMD
 require_cmd() {
 	has_cmd "$1" || die "'$1' not found. Run the '$2' module first (./install.sh)."
@@ -33,6 +51,25 @@ require_cmd() {
 
 require_not_root() {
 	[ "$(id -u)" != "0" ] || die "Don't run this as root"
+}
+
+# Ask for the sudo password once (none with passwordless sudo) and keep the
+# timestamp fresh in the background, so a long install never stops at a second
+# password prompt halfway through. Inherited by every module started from here.
+sudo_keepalive() {
+	[ -n "${_SUDO_KEEPALIVE:-}" ] && return 0
+	# Passwordless sudo: nothing to keep alive. (Check with a real command: `sudo -v`
+	# still asks on openSUSE, whose default sudoers adds a password rule for everyone.)
+	if sudo -n true 2>/dev/null; then
+		export _SUDO_KEEPALIVE=1
+		return 0
+	fi
+	sudo -v || die "$USER needs sudo rights"
+	(while kill -0 "$$" 2>/dev/null; do
+		sudo -n true
+		sleep 50
+	done) >/dev/null 2>&1 &
+	export _SUDO_KEEPALIVE=1
 }
 
 # ---------------------------------------------------------------------------
@@ -142,18 +179,25 @@ pkg_add_list_repos() {
 	local alias url
 	while read -r alias url; do
 		[ -n "$alias" ] || continue
-		if ! zypper lr "$alias" >/dev/null 2>&1; then
-			sudo zypper --non-interactive --gpg-auto-import-keys addrepo -f "$url" "$alias"
+		if ! zypper lr "$alias" </dev/null >/dev/null 2>&1; then
+			sudo zypper --non-interactive --gpg-auto-import-keys addrepo -f "$url" "$alias" </dev/null
 			unset _PKG_REFRESHED
 		fi
 	done < <(pkg_list_repos "$1")
+}
+
+# apt_get ARGS...: apt-get as root that never asks anything; config files changed
+# locally are kept, new ones take the package default. Also installs local .deb files.
+apt_get() {
+	sudo DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a apt-get -y \
+		-o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold "$@"
 }
 
 pkg_refresh() {
 	[ -n "${_PKG_REFRESHED:-}" ] && return 0
 	case "$DISTRO" in
 	opensuse) sudo zypper --non-interactive refresh ;;
-	debian) sudo apt-get update ;;
+	debian) apt_get update ;;
 	esac
 	export _PKG_REFRESHED=1
 }
@@ -179,7 +223,7 @@ pkg_install() {
 		;;
 	debian)
 		[ ${#patterns[@]} -eq 0 ] || die "zypper patterns in a Debian list: ${patterns[*]}"
-		sudo DEBIAN_FRONTEND=noninteractive apt-get install -y "${pkgs[@]}"
+		apt_get install "${pkgs[@]}"
 		;;
 	*) die "pkg_install: unsupported distro '$DISTRO'" ;;
 	esac
@@ -197,25 +241,29 @@ pkg_install_group() {
 
 # pkg_install_group_optional GROUP: one at a time, a missing package only warns
 pkg_install_group_optional() {
-	local file="$PACKAGES_DIR/$DISTRO/$1.txt" p
+	local file="$PACKAGES_DIR/$DISTRO/$1.txt" p pkgs
 	info "Installing $DISTRO/$1 packages (optional)"
 	[ "$DISTRO" = opensuse ] && pkg_add_list_repos "$file"
 	pkg_refresh
-	while read -r p; do
-		pkg_install "$p" || warn "Could not install $p, install it manually"
-	done < <(pkg_list "$file")
+	# Read the list first: installers read stdin and would swallow the rest of a `while read` loop
+	mapfile -t pkgs < <(pkg_list "$file")
+	for p in "${pkgs[@]}"; do
+		pkg_install "$p" </dev/null || warn "Could not install $p, install it manually"
+	done
 }
 
 # brew_install_group GROUP: packages/brew/<GROUP>.txt
 brew_install_group() {
-	local p
+	local p pkgs
 	require_cmd brew brew
-	while read -r p; do
+	# Read the list first: brew reads stdin and would swallow the rest of a `while read` loop
+	mapfile -t pkgs < <(pkg_list "$PACKAGES_DIR/brew/$1.txt")
+	for p in "${pkgs[@]}"; do
 		case "$p" in
-		cask:*) brew install --cask "${p#cask:}" ;;
-		*) brew install "$p" ;;
+		cask:*) retry 3 brew install --cask "${p#cask:}" </dev/null ;;
+		*) retry 3 brew install "$p" </dev/null ;;
 		esac
-	done < <(pkg_list "$PACKAGES_DIR/brew/$1.txt")
+	done
 }
 
 # flatpak_install_group GROUP: packages/flatpak/<GROUP>.txt (Flathub app IDs)

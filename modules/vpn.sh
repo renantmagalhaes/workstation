@@ -23,7 +23,7 @@ case "$choice" in
 2)
 	if [ "$DISTRO" = debian ]; then
 		curl -L -o /tmp/windscribe.deb https://windscribe.com/install/desktop/linux_deb_x64
-		sudo dpkg -i /tmp/windscribe.deb
+		apt_get install /tmp/windscribe.deb
 	else
 		pkg_install libcap-progs
 		curl -L -o /tmp/windscribe.rpm https://windscribe.com/install/desktop/linux_rpm_opensuse_x64
@@ -33,8 +33,8 @@ case "$choice" in
 3)
 	if [ "$DISTRO" = debian ]; then
 		curl -L -o /tmp/protonvpn-stable.deb https://repo.protonvpn.com/debian/dists/stable/main/binary-all/protonvpn-stable-release_1.0.8_all.deb
-		sudo dpkg -i /tmp/protonvpn-stable.deb
-		sudo apt-get update
+		apt_get install /tmp/protonvpn-stable.deb
+		apt_get update
 		pkg_install proton-vpn-gnome-desktop
 	else
 		pkg_install protonvpn-cli protonvpn-gui

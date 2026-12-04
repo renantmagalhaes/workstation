@@ -34,6 +34,8 @@ Option 1 detects the system and runs its profile. Everything else can be run on 
 
 Run it as your user (not root); modules call `sudo` where needed. Every module can be re-run.
 
+Runs unattended: nothing waits for the keyboard (apt/debconf, the Nix and Homebrew installers and the VS Code repo question are all answered up front). `sudo` asks for your password once at the start and is kept alive for the rest of the run; with passwordless sudo it doesn't ask at all. To pick up after a failure, re-run just the failed module and the ones after it, e.g. `./install.sh mangowm keyd nvim`.
+
 ## How it is organised
 
 ```
@@ -75,9 +77,10 @@ Before pushing a change to the installers or package lists:
 tests/lint.sh             # bash -n + shellcheck
 tests/check-packages.sh   # every packages/<distro>/*.txt resolves (dry-run in openSUSE and Debian containers)
 tests/smoke.sh            # install.sh + lib + a few modules really run, as a sudo user, in containers
+tests/unattended.sh       # real modules run in a terminal nobody types into; fails on any prompt
 ```
 
-The last two need docker; nothing is installed on the host.
+All but the first need docker; nothing is installed on the host. `tests/unattended.sh` takes module names (`tests/unattended.sh nix brew`) and downloads a lot with its default set.
 
 ## MangoWM
 

@@ -5,7 +5,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/../lib/common.sh"
 
 require_not_root
 [ "$DISTRO" = opensuse ] || [ "$DISTRO" = debian ] || die "desktop profile: openSUSE and Debian only"
-sudo -v || die "$USER needs sudo rights"
+sudo_keepalive
 ensure_dotfiles_link
 ensure_core_dir
 
@@ -18,8 +18,8 @@ run_modules \
 	nvim fonts tmux zsh kitty git-config cli-configs python-tools
 
 if [ "$DISTRO" = debian ]; then
-	sudo apt-get -f install -y
-	sudo apt-get autoremove -y
+	apt_get -f install
+	apt_get autoremove
 fi
 
 ok "Workstation ready. Reboot to start MangoWM."

@@ -5,7 +5,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/../lib/common.sh"
 
 require_not_root
 is_wsl || die "wsl profile: not running under WSL"
-sudo -v || die "$USER needs sudo rights"
+sudo_keepalive
 ensure_dotfiles_link
 ensure_core_dir
 
@@ -16,7 +16,7 @@ run_modules \
 	docker wsl
 
 if [ "$DISTRO" = debian ]; then
-	sudo apt-get -f install -y
+	apt_get -f install
 fi
 
 ok "WSL ready. Run 'wsl --shutdown' from Windows and reopen the distro."

@@ -43,8 +43,8 @@ Acquire::http::Pipeline-Depth "5";
 EOF
 
 	info "Upgrading"
-	sudo apt-get update
-	sudo DEBIAN_FRONTEND=noninteractive apt-get -y upgrade
+	apt_get update
+	apt_get upgrade
 	;;
 *) die "repos: unsupported distro '$DISTRO'" ;;
 esac

@@ -9,7 +9,8 @@ if has_cmd nix; then
 	exit 0
 fi
 
-sh <(curl -L https://nixos.org/nix/install) --daemon
+# --yes: accept every installer prompt (unattended installs)
+sh <(curl -L https://nixos.org/nix/install) --daemon --yes
 
 load_nix
 has_cmd nix || die "nix installed but its profile script was not found; open a new shell and re-run"

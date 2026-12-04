@@ -17,11 +17,11 @@ debian)
 		sudo gpg --dearmor --yes -o /usr/share/keyrings/vivaldi-archive-keyring.gpg
 	echo "deb [signed-by=/usr/share/keyrings/vivaldi-archive-keyring.gpg arch=amd64] https://repo.vivaldi.com/archive/deb/ stable main" |
 		sudo tee /etc/apt/sources.list.d/vivaldi.list >/dev/null
-	sudo apt-get update
+	apt_get update
 	pkg_install vivaldi-snapshot
 
 	wget https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb -O /tmp/google-chrome.deb
-	sudo dpkg -i /tmp/google-chrome.deb || sudo apt-get -f install -y
+	apt_get install /tmp/google-chrome.deb
 	rm -f /tmp/google-chrome.deb
 	;;
 *) die "browsers: unsupported distro '$DISTRO'" ;;

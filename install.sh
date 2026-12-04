@@ -34,6 +34,7 @@ if [ $# -gt 0 ]; then
 	--list | -l) list ;;
 	-h | --help) sed -n '3,8p' "$0" | sed 's/^# \{0,1\}//' ;;
 	*)
+		sudo_keepalive
 		if [ $# -eq 1 ] && [ -f "profiles/$1.sh" ]; then
 			run_profile "$1"
 		else
@@ -100,6 +101,7 @@ Tip: ./install.sh --list shows every module; ./install.sh <module> runs one.
 EOF
 
 read -r n
+case $n in 0 | "") ;; *) sudo_keepalive ;; esac
 case $n in
 1) run_profile "$(detect_platform)" ;;
 2) run_modules tmux ;;
