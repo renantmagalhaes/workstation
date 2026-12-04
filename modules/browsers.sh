@@ -1,5 +1,5 @@
 #!/bin/bash
-# Vivaldi (snapshot), Google Chrome and, on openSUSE, Zen Browser.
+# Vivaldi (snapshot), Google Chrome and Zen Browser.
 set -e
 source "$(dirname "${BASH_SOURCE[0]}")/../lib/common.sh"
 
@@ -11,8 +11,6 @@ opensuse)
 	sudo zypper ar -cf https://dl.google.com/linux/chrome/rpm/stable/x86_64 google-chrome || true
 	sudo zypper --non-interactive refresh
 	pkg_install vivaldi-snapshot google-chrome-stable
-
-	bash <(curl -s https://updates.zen-browser.app/install.sh)
 	;;
 debian)
 	wget -qO- https://repo.vivaldi.com/archive/linux_signing_key.pub |
@@ -28,3 +26,6 @@ debian)
 	;;
 *) die "browsers: unsupported distro '$DISTRO'" ;;
 esac
+
+# Zen: upstream tarball into ~/.tarball-installations, launcher in ~/.local/bin (same on every distro)
+bash <(curl -s https://updates.zen-browser.app/install.sh)

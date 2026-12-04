@@ -1,13 +1,21 @@
 #!/bin/bash
-# OpenSSH server, opened in firewalld (openSUSE; Debian desktops don't get an SSH server).
+# OpenSSH server, enabled at boot and allowed through the firewall (firewalld or ufw, if present).
 set -e
 source "$(dirname "${BASH_SOURCE[0]}")/../lib/common.sh"
 
-if [ "$DISTRO" != opensuse ]; then
-	info "sshd: openSUSE only, skipping"
-	exit 0
-fi
+pkg_install_group sshd
 
-sudo systemctl enable --now sshd
-sudo firewall-cmd --permanent --add-service=ssh || true
-sudo firewall-cmd --reload || true
+# Debian's unit is ssh.service (sshd.service is only an alias, which can't be enabled)
+case "$DISTRO" in
+opensuse) service=sshd ;;
+debian) service=ssh ;;
+*) die "sshd: unsupported distro '$DISTRO'" ;;
+esac
+sudo systemctl enable --now "$service"
+
+if has_cmd firewall-cmd; then
+	sudo firewall-cmd --permanent --add-service=ssh || true
+	sudo firewall-cmd --reload || true
+elif has_cmd ufw; then
+	sudo ufw allow ssh || true
+fi

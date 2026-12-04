@@ -20,6 +20,7 @@ jq
 gawk
 coreutils
 zip
+xz-utils
 unrar-free
 jp2a
 fastfetch
