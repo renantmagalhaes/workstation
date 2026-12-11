@@ -8,3 +8,4 @@ require("config.lazy")
 -- Keymaps and autocommands
 require("config.keymaps")
 require("config.autocmds")
+require("config.multicursor_next")
