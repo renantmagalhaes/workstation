@@ -10,16 +10,16 @@ ensure_dotfiles_link
 ensure_core_dir
 
 run_modules \
-	repos base go node \
-	virtualization docker sshd selinux \
-	nix nix-packages brew flatpak \
-	browsers vscode antigravity \
-	mangowm keyd \
-	nvim fonts tmux zsh kitty git-config cli-configs python-tools
+  repos base go node \
+  virtualization docker sshd selinux \
+  nix nix-packages brew flatpak \
+  browsers vscode \
+  mangowm keyd \
+  nvim fonts tmux zsh kitty git-config cli-configs python-tools
 
 if [ "$DISTRO" = debian ]; then
-	apt_get -f install
-	apt_get autoremove
+  apt_get -f install
+  apt_get autoremove
 fi
 
 ok "Workstation ready. Reboot to start MangoWM."
