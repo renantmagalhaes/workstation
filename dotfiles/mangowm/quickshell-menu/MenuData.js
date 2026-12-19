@@ -64,6 +64,11 @@ var menu = [
         icon: "phototonic",
         command: `awww img "$(find "$HOME/Pictures/wallpapers" -type f \\( -name "*.jpg" -o -name "*.png" -o -name "*.jpeg" \\) | shuf -n 1)"`
     },
+    {
+        label: "Kill Process",
+        icon: "process-stop",
+        command: `"$HOME/.dotfiles/mangowm/scripts/kill-process.sh"`
+    },
     { label: "Lock", icon: "system-lock-screen", command: `"$HOME/.dotfiles/mangowm/scripts/lock.sh"` },
     { label: "Logout", icon: "system-log-out", command: `loginctl kill-session "$XDG_SESSION_ID"` },
     { label: "Shutdown", icon: "system-shutdown", command: "systemctl poweroff" }

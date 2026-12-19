@@ -320,7 +320,8 @@ Singleton {
         { id: "reboot", title: "Reboot System", subtitle: "Restart the workstation", icon: "󰜉", color: "#F97316", command: ["systemctl", "reboot"], confirm: true, confirmPrompt: "Restart the workstation?", keywords: ["reboot", "restart"] },
         { id: "shutdown", title: "Shut Down", subtitle: "Turn off the workstation", icon: "󰐥", color: "#EF4444", command: ["systemctl", "poweroff"], confirm: true, confirmPrompt: "Turn off the workstation?", keywords: ["shutdown", "poweroff", "power", "shut down"] },
         { id: "reload", title: "Reload MangoWM", subtitle: "Reload window manager configuration", icon: "󰑓", color: "#34D399", command: ["mmsg", "dispatch", "reload_config"], keywords: ["reload", "refresh"] },
-        { id: "logout", title: "Log Out", subtitle: "Exit desktop session", icon: "󰗽", color: "#F43F5E", command: ["mmsg", "dispatch", "quit"], confirm: true, confirmPrompt: "Exit current desktop session?", keywords: ["logout", "quit", "exit", "log out"] }
+        { id: "logout", title: "Log Out", subtitle: "Exit desktop session", icon: "󰗽", color: "#F43F5E", command: ["mmsg", "dispatch", "quit"], confirm: true, confirmPrompt: "Exit current desktop session?", keywords: ["logout", "quit", "exit", "log out"] },
+        { id: "kill-process", title: "Kill Process", subtitle: "Search running processes and kill their process tree", icon: "󰅖", color: "#EF4444", command: ["sh", "-c", "~/.dotfiles/mangowm/scripts/kill-process.sh"], keywords: ["kill", "process", "processes", "tree", "terminate"] }
     ]
 
     function executeSystemAction(action): void {
@@ -377,7 +378,12 @@ Singleton {
     // Load and update applications list
     function updateApps(): void {
         const raw = DesktopEntries.applications.values ?? [];
-        root.allApps = raw.filter(a => !a.noDisplay && a.name && !((a.id || "").startsWith("power-menu")));
+        // Kill Process is exposed as a built-in system action below; ignore the
+        // legacy kill.desktop entry so the launcher doesn't show it twice.
+        root.allApps = raw.filter(a => {
+            const id = (a.id || "").toLowerCase().replace(/\.desktop$/, "");
+            return !a.noDisplay && a.name && !id.startsWith("power-menu") && id !== "kill";
+        });
     }
 
     Connections {
