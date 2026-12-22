@@ -197,11 +197,25 @@ return {
         -- VS Code-style breadcrumbs (file › class › function) in the winbar, powered by nvim-navic
         winbar = {
           lualine_c = {
+            -- CsvTable viewer: pinned table header instead of the breadcrumbs
+            {
+              function()
+                return require("config.csv_table").winbar()
+              end,
+              cond = function()
+                return vim.bo[vim.api.nvim_win_get_buf(vim.g.statusline_winid or 0)].filetype == "csvtable"
+              end,
+              color = "CsvTableHeader",
+              padding = 0,
+            },
             {
               "filename",
               path = 1,
               symbols = { modified = " ●", readonly = " ", unnamed = "[No Name]" },
               color = { fg = colors.grey },
+              cond = function()
+                return vim.bo[vim.api.nvim_win_get_buf(vim.g.statusline_winid or 0)].filetype ~= "csvtable"
+              end,
             },
             {
               function()

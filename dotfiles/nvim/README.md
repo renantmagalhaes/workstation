@@ -230,7 +230,7 @@ A terminal can't send every key combination VS Code uses. What to know:
 - **Symbol Highlight**: `snacks.nvim` words (every use of the symbol under the cursor is highlighted; `]]` / `[[` jump between them)
 - **File Rename with Imports**: tree renames / moves and `<leader>cR` update the imports through the language server (`lua/config/lsp_rename.lua`)
 - **Large Files**: `snacks.nvim` bigfile (files over 1.5 MB or minified open as plain text — no tree-sitter, LSP, folding, colorizer or minimap — so Neovim stays responsive)
-- **CSV Support**: `rainbow_csv.nvim` (colored columns & column alignment)
+- **CSV Support**: `rainbow_csv.nvim` (colored columns & column alignment) + a table viewer (`:CsvTable` or `<leader>vt`, `lua/config/csv_table.lua`): aligned columns, pinned header, `<CR>` full cell, `s` sort, `<Tab>` next column, `q` back, `?` shows all keys
 - **Markdown**: `render-markdown.nvim` (rich inline rendering) + `markdown-preview.nvim` + `img-clip.nvim`
 - **Tabs**: `bufferline.nvim` (VS Code style top tabs)
 - **Terminal**: Native Floating Terminal popup (<kbd>Ctrl+\</kbd> or `<leader>tt`)
