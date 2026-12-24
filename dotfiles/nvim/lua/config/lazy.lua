@@ -60,3 +60,6 @@ require("lazy").setup({
     },
   },
 })
+
+-- After a `git pull` changes lazy-lock.json, restore plugins to the pinned commits
+require("config.lock_sync").setup()

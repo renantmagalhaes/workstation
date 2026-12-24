@@ -281,6 +281,8 @@ git add dotfiles/nvim/lazy-lock.json && git commit -m "chore(nvim): update plugi
 git checkout -- dotfiles/nvim/lazy-lock.json && nvim --headless "+Lazy! restore" +qa
 ```
 
+**Other machines**: just `git pull` and open Neovim. On startup, `lua/config/lock_sync.lua` compares each installed plugin's commit with `lazy-lock.json`; if any differ it runs `:Lazy restore` in the background (build hooks such as `:TSUpdate` included) and asks you to restart Neovim. Never run `:Lazy update` there, which would move past the tested pins. Disable the check with `vim.g.lock_sync = false`. Mason tools aren't in the lockfile: update them per machine with `:Mason` → `U`.
+
 ---
 
 ## 🔒 Security & Deterministic Lockfile (`lazy-lock.json`)
