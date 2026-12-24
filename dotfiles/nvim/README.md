@@ -244,10 +244,41 @@ A terminal can't send every key combination VS Code uses. What to know:
 
 ---
 
-## 🚀 Installation & Update
-Run the installation script:
+## 🚀 Installation
+Run the installer from the **repository root** (not from `dotfiles/nvim`):
 ```bash
-./install.sh nvim
+cd ~/GIT-REPOS/workstation
+./install.sh nvim        # or ./install.sh and pick "4) Neovim"
+```
+
+It symlinks `~/.config/nvim` → `dotfiles/nvim`, installs the tree-sitter CLI, bootstraps `lazy.nvim` and runs `Lazy! restore`, which checks every plugin out to the commit pinned in `lazy-lock.json`.
+
+> **This installs and restores; it does not update.** Re-running it brings plugins back to the lockfile and won't pull anything newer. To update, see [Updating](#-updating) below.
+>
+> ⚠️ The installer also deletes `~/.cache/nvim` and `~/.local/state/nvim`, which holds saved sessions (`persistence.nvim`), undo history and shada. Don't re-run it just to refresh plugins.
+
+---
+
+## 🔄 Updating
+`~/.config/nvim` is a symlink to `dotfiles/nvim`, so updates rewrite the tracked `lazy-lock.json` directly. Each layer is updated separately:
+
+| What | How |
+| --- | --- |
+| **Preview plugin updates** | `:Lazy check` (fetches and lists new commits, applies nothing) · `:Lazy log` (changelog) |
+| **Plugins** (incl. `lazy.nvim` itself) | `:Lazy update` (all) or `:Lazy update <name>` · headless: `nvim --headless "+Lazy! update" +qa` |
+| **Tree-sitter parsers** | Rebuilt automatically when `nvim-treesitter` updates (`build = ":TSUpdate"`); run `:TSUpdate` yourself after a Neovim upgrade |
+| **LSP servers, linters, formatters, debug adapters** | `:Mason`, then `U` to update all (these are **not** tracked by `lazy-lock.json`) |
+| **Neovim itself** | `brew upgrade neovim` |
+
+Workflow:
+```bash
+# 1. In Neovim: :Lazy update   — then use it for a while
+# 2. Review what moved
+git diff dotfiles/nvim/lazy-lock.json
+# 3a. Keep it
+git add dotfiles/nvim/lazy-lock.json && git commit -m "chore(nvim): update plugins"
+# 3b. Or roll back
+git checkout -- dotfiles/nvim/lazy-lock.json && nvim --headless "+Lazy! restore" +qa
 ```
 
 ---
@@ -258,20 +289,13 @@ To prevent supply-chain attacks, regressions, or breaking changes from upstream 
 
 - **Immutable Commit SHAs**: Every single plugin is pinned to an audited git commit hash.
 - **Zero Surprise Updates**: Background update checks and automatic fetching are completely disabled (`checker.enabled = false`).
-- **Safe Re-installation**: Running `./install.sh nvim` executes `+Lazy! restore`, ensuring that every plugin is checked out to the exact commit pinned in `lazy-lock.json`.
+- **Safe Re-installation**: Running `./install.sh nvim` (from the repo root) executes `+Lazy! restore`, ensuring that every plugin is checked out to the exact commit pinned in `lazy-lock.json`.
 
 ---
 
 ## 🛠️ Future Maintenance Workflow
 
-- **Deliberately updating plugins**:
-  1. Open Neovim and run `:Lazy update <plugin-name>` (or `:Lazy update` for all plugins).
-  2. Test your workflow to verify stability and ensure no breaking changes or syntax errors.
-  3. Commit the updated `dotfiles/nvim/lazy-lock.json` to git:
-     ```bash
-     git add dotfiles/nvim/lazy-lock.json
-     git commit -m "chore(nvim): update plugin lockfile"
-     ```
+- **Deliberately updating plugins**: see [Updating](#-updating) above.
 
 - **Rolling back or restoring state**:
   If a test or manual change breaks your setup, instantly revert all plugins back to the locked commit SHAs:
