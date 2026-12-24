@@ -22,8 +22,16 @@ launch_mouse_actions() {
     fi
 }
 
+launch_copyq() {
+    # start-copyq.sh retries and logs; skip if a launch is already in progress.
+    if ! is_running "/app/bin/copyq -s" && ! is_running "scripts/start-copyq.sh"; then
+        "$HOME/.dotfiles/mangowm/scripts/start-copyq.sh" >/dev/null 2>&1 &
+    fi
+}
+
 while true; do
     launch_main_bar
+    launch_copyq
     launch_mouse_actions
     sleep 10
 done
