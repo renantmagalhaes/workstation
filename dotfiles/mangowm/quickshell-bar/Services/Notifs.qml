@@ -20,6 +20,9 @@ Singleton {
         return list.filter(n => n && n.popup);
     }
 
+    readonly property int defaultTimeoutMs: 8000
+    readonly property int minTimeoutMs: 6000
+
     property bool dnd: false
     readonly property string icon: dnd ? "󰂛" : count > 0 ? "󰂚" : "󰂜"
 
@@ -93,7 +96,11 @@ Singleton {
                 existing.destroy();
             }
 
-            const timeout = (notif.expireTimeout && notif.expireTimeout > 0) ? notif.expireTimeout : 5000;
+            // Popup duration: default when the app doesn't ask, never shorter than
+            // the floor (apps often request 3-5s, too quick to read and click),
+            // and critical notifications stay until dismissed (0 = no auto-hide).
+            const requested = (notif.expireTimeout && notif.expireTimeout > 0) ? notif.expireTimeout : root.defaultTimeoutMs;
+            const timeout = (notif.urgency === NotificationUrgency.Critical) ? 0 : Math.max(requested, root.minTimeoutMs);
 
             const item = notifComp.createObject(root, {
                 rawNotif: notif,
@@ -147,13 +154,13 @@ Singleton {
 
             property bool popup: false
             property bool hovered: false
-            property int timeoutMs: 5000
+            property int timeoutMs: 8000
 
             onPopupChanged: root.popupVersion++
 
             readonly property Timer popupTimer: Timer {
-                interval: item.timeoutMs > 0 ? item.timeoutMs : 5000
-                running: item.popup && !item.hovered
+                interval: item.timeoutMs > 0 ? item.timeoutMs : 8000
+                running: item.popup && !item.hovered && item.timeoutMs > 0
                 onTriggered: {
                     item.popup = false;
                 }
