@@ -55,15 +55,41 @@ function M.check()
     { title = "lazy-lock sync" }
   )
 
+  -- lazy.nvim rewrites lazy-lock.json with whatever is checked out after a
+  -- restore, so a plugin whose checkout fails would silently "downgrade" the
+  -- committed lockfile. Keep the pulled version and report the failures.
+  local lockfile = require("lazy.core.config").options.lockfile
+  local original = vim.fn.readfile(lockfile, "b")
+
   vim.api.nvim_create_autocmd("User", {
     pattern = "LazyRestore",
     once = true,
     callback = function()
-      vim.notify(
-        "Plugins restored to lazy-lock.json. Restart Neovim to load the new versions.",
-        vim.log.levels.WARN,
-        { title = "lazy-lock sync" }
-      )
+      -- scheduled so it runs after lazy.nvim has written the lockfile
+      vim.schedule(function()
+        if not vim.deep_equal(vim.fn.readfile(lockfile, "b"), original) then
+          vim.fn.writefile(original, lockfile, "b")
+          require("lazy.manage.lock").lock = {} -- drop lazy's cached copy
+          require("lazy.manage.lock")._loaded = false
+        end
+        local failed = out_of_sync()
+        if #failed > 0 then
+          vim.notify(
+            ("Could not restore %d plugin(s): %s\nlazy-lock.json was left unchanged. Run :Lazy restore to see the error."):format(
+              #failed,
+              table.concat(failed, ", ")
+            ),
+            vim.log.levels.ERROR,
+            { title = "lazy-lock sync" }
+          )
+        else
+          vim.notify(
+            "Plugins restored to lazy-lock.json. Restart Neovim to load the new versions.",
+            vim.log.levels.WARN,
+            { title = "lazy-lock sync" }
+          )
+        end
+      end)
     end,
   })
   require("lazy").restore({ show = false })
