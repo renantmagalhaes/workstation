@@ -4,12 +4,12 @@
 local M = {}
 
 local function params(from, to)
-  return { files = { { oldUri = vim.uri_from_fname(from), newUri = vim.uri_from_fname(to) } } }
+  return { files = { { oldUri = vim.uri.from_fname(from), newUri = vim.uri.from_fname(to) } } }
 end
 
 -- Once the file is already moved (file tree), edits addressed to its old path must go to the new one
 local function remap_uris(edit, from, to)
-  local old_prefix, new_prefix = vim.uri_from_fname(from), vim.uri_from_fname(to)
+  local old_prefix, new_prefix = vim.uri.from_fname(from), vim.uri.from_fname(to)
   local function remap(uri)
     if uri == old_prefix or vim.startswith(uri, old_prefix .. "/") then
       return new_prefix .. uri:sub(#old_prefix + 1)
@@ -44,7 +44,7 @@ local function edited_buffers(edit)
   end
   local bufs = {}
   for _, uri in ipairs(uris) do
-    bufs[vim.uri_to_bufnr(uri)] = true
+    bufs[vim.uri.to_buf(uri)] = true
   end
   return bufs
 end

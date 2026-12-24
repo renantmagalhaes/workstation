@@ -287,7 +287,7 @@ return {
             if #bufs > 0 then
               vim.api.nvim_set_current_buf(bufs[1])
             end
-          end, { buffer = event.buf, silent = true, desc = "Return to previous file" })
+          end, { buf = event.buf, silent = true, desc = "Return to previous file" })
         end,
       })
     end,

@@ -4,8 +4,9 @@ return {
   {
     "MeanderingProgrammer/render-markdown.nvim",
     dependencies = { "nvim-treesitter/nvim-treesitter", "nvim-tree/nvim-web-devicons" },
-    ft = { "markdown" },
+    ft = { "markdown", "codecompanion" }, -- also render the AI chat buffer (lua/plugins/ai.lua)
     opts = {
+      file_types = { "markdown", "codecompanion" },
       heading = {
         enabled = true,
         sign = true,

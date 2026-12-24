@@ -345,9 +345,9 @@ local function show_cell(buf)
     end
   end
   for _, k in ipairs({ "q", "<Esc>", "<CR>" }) do
-    vim.keymap.set("n", k, close, { buffer = fbuf, nowait = true })
+    vim.keymap.set("n", k, close, { buf = fbuf, nowait = true })
   end
-  api.nvim_create_autocmd("BufLeave", { buffer = fbuf, once = true, callback = close })
+  api.nvim_create_autocmd("BufLeave", { buf = fbuf, once = true, callback = close })
 end
 
 local function goto_col(buf, delta)
@@ -446,9 +446,9 @@ local function show_help()
     end
   end
   for _, k in ipairs({ "q", "<Esc>", "<CR>", "?" }) do
-    vim.keymap.set("n", k, close, { buffer = hbuf, nowait = true })
+    vim.keymap.set("n", k, close, { buf = hbuf, nowait = true })
   end
-  api.nvim_create_autocmd("BufLeave", { buffer = hbuf, once = true, callback = close })
+  api.nvim_create_autocmd("BufLeave", { buf = hbuf, once = true, callback = close })
 end
 
 local function setup_highlights()
@@ -535,7 +535,7 @@ function M.open(path)
   local group = api.nvim_create_augroup("CsvTable" .. buf, { clear = true })
   api.nvim_create_autocmd("BufWinLeave", {
     group = group,
-    buffer = buf,
+    buf = buf,
     callback = function()
       for _, w in ipairs(fn.win_findbuf(buf)) do
         for o, v in pairs(saved) do
@@ -548,7 +548,7 @@ function M.open(path)
   })
   api.nvim_create_autocmd("BufWipeout", {
     group = group,
-    buffer = buf,
+    buf = buf,
     callback = function()
       states[buf] = nil
       pcall(api.nvim_del_augroup_by_id, group)
@@ -569,7 +569,7 @@ function M.open(path)
   })
 
   local function map(lhs, f, desc)
-    vim.keymap.set("n", lhs, f, { buffer = buf, nowait = true, silent = true, desc = "CsvTable: " .. desc })
+    vim.keymap.set("n", lhs, f, { buf = buf, nowait = true, silent = true, desc = "CsvTable: " .. desc })
   end
   map("q", function() close(buf) end, "close")
   map("<Esc>", function() close(buf) end, "close")

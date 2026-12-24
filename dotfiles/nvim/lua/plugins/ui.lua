@@ -372,6 +372,7 @@ return {
         { "<leader>m", group = "Minimap / Markdown / Replace" },
         { "<leader>u", group = "UI Toggles" },
         { "<leader>c", group = "Code/Format" },
+        { "<leader>i", group = "AI (OpenCode Go)" },
         { "<leader>b", group = "Buffer" },
         { "<leader>q", group = "Session / Quit" },
         { "<leader>t", group = "Terminal / Tests" },

@@ -38,7 +38,7 @@ return {
           end
 
           local map = function(mode, lhs, rhs, desc)
-            vim.keymap.set(mode, lhs, rhs, { buffer = bufnr, silent = true, desc = desc })
+            vim.keymap.set(mode, lhs, rhs, { buf = bufnr, silent = true, desc = desc })
           end
 
           map("n", "K", vim.lsp.buf.hover, "Hover Documentation")
@@ -80,7 +80,7 @@ return {
               local cl_group = vim.api.nvim_create_augroup("UserCodeLens_" .. bufnr, { clear = true })
               vim.api.nvim_create_autocmd({ "BufEnter", "CursorHold", "InsertLeave" }, {
                 group = cl_group,
-                buffer = bufnr,
+                buf = bufnr,
                 callback = function()
                   if vim.b[bufnr].codelens_enabled ~= false then
                     pcall(vim.lsp.codelens.refresh, { bufnr = bufnr })
@@ -268,7 +268,7 @@ return {
               enable_lsp_server(target.server)
               for _, b in ipairs(vim.api.nvim_list_bufs()) do
                 if vim.api.nvim_buf_is_loaded(b) and vim.bo[b].filetype == ft then
-                  vim.api.nvim_exec_autocmds("FileType", { buffer = b })
+                  vim.api.nvim_exec_autocmds("FileType", { buf = b })
                 end
               end
             end,

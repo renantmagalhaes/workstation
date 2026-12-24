@@ -47,10 +47,14 @@ return {
           ["<C-Space>"] = cmp.mapping.complete(),
           ["<C-e>"] = cmp.mapping.abort(),
           ["<CR>"] = cmp.mapping.confirm({ select = true }),
-          -- VS Code style Tab: accept the highlighted suggestion, else jump through snippet fields
+          -- VS Code style Tab: accept the highlighted suggestion, else the AI ghost text (lua/plugins/ai.lua),
+          -- else jump through snippet fields
           ["<Tab>"] = cmp.mapping(function(fallback)
+            local ai = package.loaded["minuet.virtualtext"]
             if cmp.visible() then
               cmp.confirm({ select = true })
+            elseif ai and ai.action.is_visible() then
+              ai.action.accept()
             elseif luasnip.expand_or_jumpable() then
               luasnip.expand_or_jump()
             else

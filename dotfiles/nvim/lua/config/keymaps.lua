@@ -269,7 +269,7 @@ local function confirm_exit()
     end
   end
 
-  local key_opts = { buffer = buf, nowait = true, silent = true }
+  local key_opts = { buf = buf, nowait = true, silent = true }
   local function prev_btn()
     current_idx = (current_idx == 1) and #buttons or (current_idx - 1)
     render()
@@ -543,8 +543,8 @@ map("n", "<leader>se", "<C-w>=", { desc = "Make splits equal", silent = true })
 map("n", "<leader>sx", "<cmd>close<CR>", { desc = "Close current split", silent = true })
 
 -- Diagnostics (Trouble keys live in lua/plugins/ui.lua)
-map("n", "[d", function() vim.diagnostic.jump({ count = -1, float = true }) end, { desc = "Previous diagnostic", silent = true })
-map("n", "]d", function() vim.diagnostic.jump({ count = 1, float = true }) end, { desc = "Next diagnostic", silent = true })
+map("n", "[d", function() vim.diagnostic.jump({ count = -1, on_jump = function(d, b) if d then vim.diagnostic.open_float({ bufnr = b, scope = "cursor", focus = false }) end end }) end, { desc = "Previous diagnostic", silent = true })
+map("n", "]d", function() vim.diagnostic.jump({ count = 1, on_jump = function(d, b) if d then vim.diagnostic.open_float({ bufnr = b, scope = "cursor", focus = false }) end end }) end, { desc = "Next diagnostic", silent = true })
 map("n", "<leader>d", vim.diagnostic.open_float, { desc = "Line diagnostics popup", silent = true })
 map("n", "<leader>ud", function()
   local on = vim.diagnostic.is_enabled({ bufnr = 0 })
@@ -663,7 +663,7 @@ local function toggle_floating_terminal()
       end,
     })
     -- Terminal-local keys (kept buffer-local so LazyGit & other terminals get an instant <Esc>)
-    local topts = { buffer = buf, silent = true }
+    local topts = { buf = buf, silent = true }
     vim.keymap.set("t", "<Esc><Esc>", "<C-\\><C-n>", vim.tbl_extend("force", topts, { desc = "Exit terminal insert mode" }))
     vim.keymap.set("t", "<C-\\>", toggle_floating_terminal, vim.tbl_extend("force", topts, { desc = "Toggle Floating Terminal" }))
     vim.keymap.set("n", "<C-\\>", toggle_floating_terminal, vim.tbl_extend("force", topts, { desc = "Toggle Floating Terminal" }))

@@ -171,6 +171,25 @@ Renaming (<kbd>F2</kbd> / `r`) or moving (`x` cut + `p` paste) a file in the tre
 | `<leader>1`..`<leader>9` | Jump directly to buffer tab 1-9 |
 | `<leader>bd` | Close current buffer (keeps the window layout) |
 
+### AI (OpenCode Go)
+First time: run `:AI setup` (see [AI setup](#-ai-setup-opencode-go)).
+
+| Keymap | Action |
+| --- | --- |
+| `:AI` | **AI menu**: setup, status & usage, **pick models**, test, toggle, chat, remove key (also `:AI <name>`, e.g. `:AI status`) |
+| <kbd>Tab</kbd> | **Accept AI suggestion** (grey ghost text). The completion menu still wins when it's open |
+| <kbd>Alt+l</kbd> / <kbd>Alt+w</kbd> | Accept just the next **line** / **word** of the suggestion |
+| <kbd>Alt+.</kbd> / <kbd>Alt+,</kbd> | Next / previous suggestion (also asks for one manually) |
+| <kbd>Alt+e</kbd> | Dismiss the suggestion |
+| `<leader>it` | Toggle AI autocomplete on/off in every buffer |
+| `<leader>ic` | Toggle the **AI chat** panel |
+| `<leader>in` | New AI chat |
+| `<leader>ii` | **Inline AI**: describe code to generate at the cursor, or (Visual) how to rewrite the selection |
+| `<leader>is` | (Visual) Add the selection to the AI chat |
+| `<leader>ia` | AI actions palette (explain, fix, write tests, …) |
+| <kbd>Enter</kbd> (in chat / inline box) | **Send the prompt**, in Insert or Normal mode (<kbd>Ctrl+S</kbd> works too). New line: <kbd>Shift+Enter</kbd> (kitty), <kbd>Alt+Enter</kbd> or <kbd>Ctrl+J</kbd>. If a completion menu is open, <kbd>Enter</kbd> picks the item first |
+| `ga` (in chat) | Switch model; `?` lists every chat key |
+
 ### Git & Code Signs
 | Keymap | Action |
 | --- | --- |
@@ -222,6 +241,7 @@ A terminal can't send every key combination VS Code uses. What to know:
 - **Formatting**: `conform.nvim` (format-on-save with `<leader>uf` toggle, on-demand Mason install + Pretty JSON)
 - **Syntax Highlighting**: `nvim-treesitter` (pinned to modern `main` branch for Neovim 0.12+)
 - **Autocompletion**: `nvim-cmp` (LSP, path autocomplete, snippets, buffer). First suggestion is pre-selected; <kbd>Enter</kbd> / <kbd>Tab</kbd> accept it, like VS Code
+- **AI**: `minuet-ai.nvim` (Copilot-style ghost-text autocomplete) + `codecompanion.nvim` (chat, inline code generation, agent tools), both on the OpenCode Go subscription (`lua/plugins/ai.lua`)
 - **Git**: `gitsigns.nvim`, `lazygit.nvim`, `vim-fugitive`, `diffview.nvim` (side-by-side diff & history), `git-conflict.nvim` (accept current / incoming / both)
 - **Debugger**: `nvim-dap` + `nvim-dap-ui` + `nvim-dap-virtual-text` (inline variable values), `nvim-dap-python`, `nvim-dap-go`, vscode-js-debug
 - **Test Runner**: `neotest` + `neotest-python`, `neotest-golang`, `neotest-jest`, `neotest-vitest`
@@ -256,6 +276,32 @@ It symlinks `~/.config/nvim` → `dotfiles/nvim`, installs the tree-sitter CLI, 
 > **This installs and restores; it does not update.** Re-running it brings plugins back to the lockfile and won't pull anything newer. To update, see [Updating](#-updating) below.
 >
 > ⚠️ The installer also deletes `~/.cache/nvim` and `~/.local/state/nvim`, which holds saved sessions (`persistence.nvim`), undo history and shada. Don't re-run it just to refresh plugins.
+
+### 🤖 AI setup (OpenCode Go)
+The AI features use an [OpenCode Go](https://opencode.ai/docs/go/) subscription. The API key is **never stored in this repo**. Create a key in the OpenCode console, then inside Neovim:
+
+```vim
+:AI setup
+```
+
+Paste the key (it shows as `****`). Neovim checks it with OpenCode first, and only saves it if it's valid, to `~/.config/opencode-go/api_key` (outside the repo, permissions `600`). It works right away; no restart. `:AI test` then sends one tiny request to each model to confirm everything answers.
+
+| Command | What it does |
+| --- | --- |
+| `:AI` | Menu with all of the below |
+| `:AI setup` | Add or replace the key |
+| `:AI status` | Where the key comes from, models, whether autocomplete is on here, and your 5-hour / weekly / monthly usage |
+| `:AI model` | Pick the **autocomplete** model and the **chat & inline** model from the live OpenCode Go list (fast models first). Saved to `~/.config/opencode-go/settings.json`, applied immediately, then tested. Direct form: `:AI model autocomplete deepseek-v4.1-flash`, `:AI model chat glm-5.4` |
+| `:AI test` | One tiny request per model, with response times |
+| `:AI toggle` | Autocomplete on/off everywhere (same as `<leader>it`) |
+| `:AI chat` | Open / close the chat panel |
+| `:AI remove` | Delete the saved key |
+
+Prefer a shell variable? Export `OPENCODE_API_KEY` instead; it wins over the saved file.
+
+- **Models**: by default autocomplete uses `deepseek-v4.1-flash` with thinking off (about 1–1.4 s per suggestion; `deepseek-v4.1-flash-fast` is about 0.6 s but has a smaller usage allowance) and so do chat / inline. Change them with `:AI model`; `:AI test` shows how fast each one answers. Inside an open chat, `ga` switches model for that chat only.
+- **Privacy**: autocomplete sends the code around the cursor to OpenCode Go. It never runs in `.env`, `*.pem`, `*.key`, `id_*`, `.netrc`, `.npmrc`, files with `secret` or `credential` in the name, or anything under `~/.ssh`, `~/.gnupg`, `~/.aws`, `~/.kube`. The chat only sees what you share with it.
+- **Usage**: autocomplete and chat share the subscription's 5-hour / weekly / monthly allowance. `<leader>it` pauses autocomplete.
 
 ---
 

@@ -14,4 +14,11 @@ __pycache__/
 # before the fix keep creating them until restarted)
 .tmp
 
+# Secrets: never commit API keys. The nvim AI key lives outside the repo
+# ($OPENCODE_API_KEY or ~/.config/opencode-go/api_key); these are a safety net.
+api_key
+*.api_key
+.env
+.env.*
+
 ## END

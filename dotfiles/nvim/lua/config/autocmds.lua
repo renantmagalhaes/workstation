@@ -9,7 +9,7 @@ local general_group = augroup("GeneralSettings", { clear = true })
 autocmd("TextYankPost", {
   group = general_group,
   callback = function()
-    vim.hl.on_yank({ higroup = "IncSearch", timeout = 150 })
+    vim.hl.hl_op({ higroup = "IncSearch", timeout = 150 })
   end,
   desc = "Briefly highlight yanked text",
 })
@@ -41,7 +41,7 @@ autocmd("FileType", {
   },
   callback = function(event)
     vim.bo[event.buf].buflisted = false
-    vim.keymap.set("n", "q", "<cmd>close<CR>", { buffer = event.buf, silent = true })
+    vim.keymap.set("n", "q", "<cmd>close<CR>", { buf = event.buf, silent = true })
   end,
   desc = "Close with q",
 })

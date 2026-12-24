@@ -35,7 +35,7 @@ return {
             "n",
             "<F2>",
             api.fs.rename,
-            { buffer = bufnr, nowait = true, silent = true, desc = "nvim-tree: Rename" }
+            { buf = bufnr, nowait = true, silent = true, desc = "nvim-tree: Rename" }
           )
         end,
         disable_netrw = true,
