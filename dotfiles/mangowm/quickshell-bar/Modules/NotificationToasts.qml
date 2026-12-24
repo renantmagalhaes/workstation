@@ -63,16 +63,57 @@ PanelWindow {
                     }
                 }
 
+                property bool removeFully: false
+
                 Timer {
                     id: dismissTimer
                     interval: 220
-                    onTriggered: modelData.dismissPopup()
+                    onTriggered: toastWrapper.removeFully ? modelData.dismiss() : modelData.dismissPopup()
                 }
 
-                function triggerDismiss() {
+                function triggerDismiss(full) {
                     if (isExiting) return;
+                    removeFully = full === true;
                     isExiting = true;
                     dismissTimer.start();
+                }
+
+                // Trigger the notification's primary action (the "Show" button:
+                // "default" per the spec, else a Show/Open-like one). Returns true
+                // if one was invoked (invokeAction also removes the notification).
+                function invokePrimaryAction() {
+                    const acts = notifItem.actions || [];
+                    const act = acts.find(x => x.identifier === "default")
+                        || acts.find(x => /^(show|open|view|reply)/i.test(x.text || ""))
+                        || (acts.length === 1 ? acts[0] : null);
+                    if (!act) return false;
+                    isExiting = true;
+                    notifItem.invokeAction(act.identifier);
+                    return true;
+                }
+
+                // Find the window that sent this notification (by desktop entry /
+                // app name vs. the client appid) and jump to its workspace.
+                function focusSource() {
+                    const norm = s => (s ?? "").toString().toLowerCase().replace(/\.desktop$/, "");
+                    const keys = [norm(notifItem.desktopEntry), norm(notifItem.appName)].filter(k => k.length > 0 && k !== "system");
+                    const clients = (LauncherManager.allClients || []).filter(c => c.appid);
+                    let match = null;
+                    for (const k of keys) {
+                        const hits = clients.filter(c => {
+                            const id = norm(c.appid);
+                            const last = id.split(".").pop();
+                            return id === k || last === k || id.includes(k) || k.includes(id);
+                        });
+                        if (hits.length > 0) {
+                            match = hits.find(c => c.is_urgent) || hits.find(c => !c.is_scratchpad) || hits[0];
+                            break;
+                        }
+                    }
+                    if (!match) return;
+                    const tag = (match.tags && match.tags.length > 0) ? match.tags[0] : 1;
+                    Quickshell.execDetached(["sh", "-c",
+                        `mmsg dispatch focusmon,${match.monitor}; mmsg dispatch view,${tag},1; mmsg dispatch focusid client,${match.id}`]);
                 }
 
                 Rectangle {
@@ -119,10 +160,19 @@ PanelWindow {
                         id: cardMouse
                         anchors.fill: parent
                         hoverEnabled: true
+                        acceptedButtons: Qt.LeftButton | Qt.RightButton
                         cursorShape: Qt.PointingHandCursor
                         onEntered: modelData.hovered = true
                         onExited: modelData.hovered = false
-                        onClicked: toastWrapper.triggerDismiss()
+                        onClicked: mouse => {
+                            if (mouse.button === Qt.RightButton) {
+                                toastWrapper.triggerDismiss(true);
+                            } else {
+                                toastWrapper.focusSource();
+                                if (!toastWrapper.invokePrimaryAction())
+                                    toastWrapper.triggerDismiss(false);
+                            }
+                        }
                     }
 
                 Row {

@@ -101,6 +101,7 @@ Singleton {
                 summary: notif.summary ?? "",
                 body: notif.body ?? "",
                 appName: notif.appName && notif.appName.length > 0 ? notif.appName : "System",
+                desktopEntry: notif.desktopEntry ?? "",
                 appIcon: notif.appIcon ?? "",
                 image: notif.image ?? "",
                 urgency: notif.urgency ?? 1,
@@ -137,6 +138,7 @@ Singleton {
             property string body: ""
             property string appName: ""
             property string appIcon: ""
+            property string desktopEntry: ""
             property string image: ""
             property int urgency: 1
             property var actions: []
