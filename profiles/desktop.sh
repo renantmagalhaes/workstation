@@ -15,7 +15,7 @@ run_modules \
   nix nix-packages brew flatpak \
   browsers vscode \
   mangowm keyd \
-  nvim fonts tmux zsh kitty git-config cli-configs python-tools
+  nvim fonts tmux zsh kitty git-config cli-configs python-tools ssu
 
 if [ "$DISTRO" = debian ]; then
   apt_get -f install
