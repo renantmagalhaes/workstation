@@ -182,13 +182,15 @@ First time: run `:AI setup` (see [AI setup](#-ai-setup-opencode-go)).
 | <kbd>Alt+.</kbd> / <kbd>Alt+,</kbd> | Next / previous suggestion (also asks for one manually) |
 | <kbd>Alt+e</kbd> | Dismiss the suggestion |
 | `<leader>it` | Toggle AI autocomplete on/off in every buffer |
-| `<leader>ic` | Toggle the **AI chat** panel |
+| `<leader>ic` | Toggle the **AI chat** panel. The file you opened it from is **attached automatically** (listed under *Context* at the top; delete that line to drop it), so "improve this script" means that file. Kept in sync as you edit. Secrets-looking files and files over 300 KB are never attached |
 | `<leader>in` | New AI chat |
 | `<leader>ii` | **Inline AI**: describe code to generate at the cursor, or (Visual) how to rewrite the selection |
 | `<leader>is` | (Visual) Add the selection to the AI chat |
 | `<leader>ia` | AI actions palette (explain, fix, write tests, …) |
+| Right-click on a selection | **AI: Ask about selection** (adds it to the chat, then type your question), **Explain**, **Fix**, **Edit selection…** (inline rewrite). Only shown when text is selected |
 | <kbd>Enter</kbd> (in chat / inline box) | **Send the prompt**, in Insert or Normal mode (<kbd>Ctrl+S</kbd> works too). New line: <kbd>Shift+Enter</kbd> (kitty), <kbd>Alt+Enter</kbd> or <kbd>Ctrl+J</kbd>. If a completion menu is open, <kbd>Enter</kbd> picks the item first |
 | `ga` (in chat) | Switch model; `?` lists every chat key |
+| `g1` / `g2` / `g3` (in chat) | When the AI wants to read or edit a file, the chat **waits for you**: `g1` always allow (this chat), `g2` allow once, `g3` reject, `gv` view details. Edits show a diff first. The chat is locked while it waits, so typing there gives *"E21: 'modifiable' is off"*; answer the prompt instead. File tools are on in every chat; add `@{agent}` to a message to also let it run shell commands |
 
 ### Git & Code Signs
 | Keymap | Action |

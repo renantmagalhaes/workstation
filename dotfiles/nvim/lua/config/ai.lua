@@ -620,7 +620,134 @@ local function starting_with(list, prefix)
   end, list)
 end
 
+-- Right-click menu entries, shown only when text is selected (visual-mode menus), at the top of the menu.
+-- "500.N": 500 keeps the PopUp menu where it is, N puts the entry first (built-in entries use 500).
+-- Each rhs starts with ":", which Vim turns into :'<,'> so the command gets the selection.
+local POPUP_ITEMS = {
+  { "AI:\\ Ask\\ about\\ selection", ":CodeCompanionChat Add<CR>" },
+  { "AI:\\ Explain", ":CodeCompanion /explain<CR>" },
+  { "AI:\\ Fix", ":CodeCompanion /fix<CR>" },
+  { "AI:\\ Edit\\ selection…", ":CodeCompanion<CR>" },
+}
+
+function M.setup_menu()
+  for i, item in ipairs(POPUP_ITEMS) do
+    vim.cmd(string.format("vnoremenu <silent> 500.%d PopUp.%s %s", i, item[1], item[2]))
+  end
+  vim.cmd(string.format("vnoremenu 500.%d PopUp.-AI- <Nop>", #POPUP_ITEMS + 1))
+end
+
+---------------------------------------------------------------------------
+-- Chat context: "this script" = the file you opened the chat from
+--
+-- When a chat opens (new, or reopened from another file), the file you were last in is attached the
+-- same way as typing #{buffer}: synced, so later edits are seen, and labelled by CodeCompanion as
+-- "the main focus". It shows in the chat's Context list; delete that line to drop it.
+---------------------------------------------------------------------------
+
+local MAX_CONTEXT_BYTES = 300 * 1024
+local last_file_buf -- last normal file buffer you were in
+local notified = {} -- "chatbuf:buf" pairs already warned about, so a notice shows once
+
+---Added to each message you send (not shown in the chat): tells the model which files "this script"
+---means, so it works on them instead of searching the workspace. Used as CodeCompanion's
+---interactions.chat.opts.prompt_decorator.
+function M.decorate_prompt(content)
+  local ok, codecompanion = pcall(require, "codecompanion")
+  local chat = ok and codecompanion.buf_get_chat(vim.api.nvim_get_current_buf())
+  if not chat then
+    return content
+  end
+  local files = {}
+  for _, item in ipairs(chat.context_items or {}) do
+    if item.bufnr and item.path and item.path ~= "" then
+      table.insert(files, vim.fn.fnamemodify(item.path, ":."))
+    end
+  end
+  if #files == 0 then
+    return content
+  end
+  return content
+    .. "\n\n(Note from my editor: when I say this file, this script or this code, I mean "
+    .. table.concat(files, ", ")
+    .. ". Its full content is already shared above, so work on it directly; don't search or read"
+    .. " other files to find it unless I ask.)"
+end
+
+local function is_file_buffer(buf)
+  return vim.api.nvim_buf_is_valid(buf)
+    and vim.bo[buf].buftype == ""
+    and vim.api.nvim_buf_get_name(buf) ~= ""
+    and not IGNORED_FT[vim.bo[buf].filetype]
+end
+
+---Attach the file you came from to a chat, unless it's already there or shouldn't be sent
+local function attach_origin_file(chat_bufnr)
+  local ok, codecompanion = pcall(require, "codecompanion")
+  local chat = ok and codecompanion.buf_get_chat(chat_bufnr)
+  local buf = last_file_buf
+  if not chat or not buf or not is_file_buffer(buf) or not vim.api.nvim_buf_is_loaded(buf) then
+    return
+  end
+  -- Explain / Fix chats already carry the selection; a chat mid-reply is locked
+  if chat.from_prompt_library or chat._turn_in_progress or not vim.bo[chat_bufnr].modifiable then
+    return
+  end
+  for _, item in ipairs(chat.context_items or {}) do
+    if item.bufnr == buf then
+      return
+    end
+  end
+  local name = vim.fn.fnamemodify(vim.api.nvim_buf_get_name(buf), ":~:.")
+  local reason
+  if M.is_secret_file(vim.api.nvim_buf_get_name(buf)) then
+    reason = "it looks like a secrets file."
+  elseif vim.api.nvim_buf_get_offset(buf, vim.api.nvim_buf_line_count(buf)) > MAX_CONTEXT_BYTES then
+    reason = "it's over 300 KB. Use #{buffer} to add it anyway."
+  end
+  if reason then
+    local key = chat_bufnr .. ":" .. buf
+    if not notified[key] then
+      notified[key] = true
+      notify("Not attaching " .. name .. " to the chat: " .. reason)
+    end
+    return
+  end
+  local ctx_ok, Buffer = pcall(require, "codecompanion.interactions.shared.editor_context.buffer")
+  if ctx_ok then
+    pcall(function()
+      Buffer.new({ Chat = chat, params = "diff" }):chat_render({ bufnr = buf, params = "diff" })
+    end)
+  end
+end
+
+function M.setup_chat_context()
+  local group = vim.api.nvim_create_augroup("AIChatContext", { clear = true })
+  vim.api.nvim_create_autocmd("BufEnter", {
+    group = group,
+    callback = function(args)
+      if is_file_buffer(args.buf) then
+        last_file_buf = args.buf
+      end
+    end,
+  })
+  vim.api.nvim_create_autocmd("User", {
+    group = group,
+    pattern = { "CodeCompanionChatCreated", "CodeCompanionChatOpened" },
+    callback = function(args)
+      local chat_bufnr = args.data and args.data.bufnr
+      if chat_bufnr then
+        vim.schedule(function() -- after CodeCompanion has finished building the chat
+          attach_origin_file(chat_bufnr)
+        end)
+      end
+    end,
+  })
+end
+
 function M.setup()
+  M.setup_menu()
+  M.setup_chat_context()
   vim.api.nvim_create_user_command("AI", function(o)
     local sub = o.fargs[1]
     if not sub then

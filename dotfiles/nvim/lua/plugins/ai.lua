@@ -152,6 +152,22 @@ return {
             adapter = "opencode_go",
             -- VS Code style: Enter sends while typing too (Shift+Enter / Alt+Enter = new line, see init)
             keymaps = { send = { modes = { n = { "<CR>", "<C-s>" }, i = { "<CR>", "<C-s>" } } } },
+            opts = {
+              -- Tells the model that "this script" means the file the chat was opened from
+              -- (attached automatically, see "Chat context" in lua/config/ai.lua)
+              prompt_decorator = function(content)
+                return ai.decorate_prompt(content)
+              end,
+            },
+            tools = {
+              opts = {
+                -- Every chat can read, search, create and edit files (CodeCompanion's "files" group) without
+                -- typing @{files}. Safety prompts stay on: reads ask first (g1 always / g2 once / g3 reject),
+                -- each edit shows a diff to confirm, deletes always ask. Shell commands are NOT included;
+                -- type @{agent} in a message for those.
+                default_tools = { "files" },
+              },
+            },
           },
           inline = { adapter = { name = "opencode_go", model = ai.chat_model } },
           cmd = { adapter = "opencode_go" },
