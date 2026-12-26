@@ -102,3 +102,20 @@ print -r -- 'new line' >> "file with spaces"
 gitd > "$sandbox/diff"
 grep -q 'new line' "$sandbox/diff" || fail "gitd filename"
 print 'Zsh checks passed'
+
+# Use a fresh session so a parent shell's cached theme cannot override -c.
+if (( $+commands[oh-my-posh] )); then
+  (
+    unset POSH_SESSION_ID
+    export XDG_CACHE_HOME="$sandbox/cache"
+    mkdir -p "$XDG_CACHE_HOME"
+    render_prompt() {
+      oh-my-posh print primary --plain --shell zsh --config "$root/omp/eldritch.yaml" "$@"
+    }
+    wide=$(render_prompt --terminal-width 120 --status 127 --execution-time 3456)
+    [[ $wide == *' '* && $wide == *'3.456s'* && $wide == *'127  '* ]] || fail "Git, duration or error prompt"
+    narrow=$(render_prompt --terminal-width 40 --status 0)
+    [[ $narrow != *' '* && $narrow == *'└  '* ]] || fail "compact prompt"
+    print 'Oh My Posh checks passed'
+  )
+fi

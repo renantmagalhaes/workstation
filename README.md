@@ -76,6 +76,12 @@ The optional `~/.zshenv` link skips the distribution's early `compinit` in inter
 completion styles and aliases. The prompt and zoxide are ready before the first command.
 Autosuggestions and syntax highlighting load when the line editor is idle.
 
+The default Oh My Posh theme, `eldritch.yaml`, matches Kitty's Eldritch Dark palette.
+Below 80 columns it hides the parent path and Node version. Below 60 it also hides Git.
+Git state is live. Node versions are cached by folder for 30 seconds. Set
+`WORKSTATION_OMP_THEME` to a filename in `~/.config/omp` to switch themes.
+For example, run `WORKSTATION_OMP_THEME=oh-my-posh-minimal.yaml zsh` to open a shell with the previous prompt.
+
 With fzf, fd and zoxide installed, `cd` opens the directory picker. Use `cd .` for parents,
 `cd -` for recent directories and Ctrl+F in the picker to search under home.
 Opening the main picker removes missing paths from `~/.local/share/zsh/cd_scores.db` and

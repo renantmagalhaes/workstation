@@ -21,8 +21,14 @@ fi
 [[ -r ~/.zsh/completion.zsh ]] && source ~/.zsh/completion.zsh
 [[ -r ~/.zsh/aliases.zsh ]] && source ~/.zsh/aliases.zsh
 
-if (( $+commands[oh-my-posh] )) && [[ -r $HOME/.config/omp/oh-my-posh-minimal.yaml ]]; then
-  eval "$(oh-my-posh init zsh --config "$HOME/.config/omp/oh-my-posh-minimal.yaml")"
+if (( $+commands[oh-my-posh] )); then
+  # Pick a theme by filename, keeping the previous default as a fallback.
+  omp_config="$HOME/.config/omp/${WORKSTATION_OMP_THEME:-eldritch.yaml}"
+  [[ -r $omp_config ]] || omp_config="$HOME/.config/omp/oh-my-posh-minimal.yaml"
+  if [[ -r $omp_config ]]; then
+    eval "$(oh-my-posh init zsh --config "$omp_config")"
+  fi
+  unset omp_config
 fi
 # Register chpwd before the first cd, even if ZLE never becomes idle.
 if (( $+commands[zoxide] )); then

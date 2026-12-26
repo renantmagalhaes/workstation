@@ -1,0 +1,137 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/JanDeDobbeleer/oh-my-posh/main/themes/schema.json
+# Eldritch Dark for Kitty and Maple Mono NF. Leave the terminal background visible.
+version: 3
+upgrade:
+  auto: false
+  notice: false
+
+palette:
+  lime: "#D5FF57"
+  connector: "#BD80FF"
+  rail: "#7081b5"
+  muted: "#a1acd1"
+  cyan: "#66e4fd"
+  violet: "#c5afff"
+  surface: "#322c50"
+  mint: "#37f499"
+  amber: "#ffc47c"
+  rose: "#ff7987"
+  pink: "#fd92ce"
+
+blocks:
+  - type: prompt
+    alignment: left
+    segments:
+      - type: text
+        style: plain
+        foreground: p:connector
+        template: '┌ {{ if .Root }}<p:rose><b>root</b></> {{ end }}{{ if .Env.SSH_CONNECTION }}<p:amber>{{ .UserName }}@{{ .HostName }}</> {{ end }}'
+
+      # Keep the last two directories on long paths. In split panes, keep just the leaf.
+      - type: text
+        style: plain
+        foreground: p:lime
+        template: '{{ if eq .PWD "~" }}  {{ else }}  {{ end }}'
+      - type: text
+        style: plain
+        min_width: 80
+        foreground: p:muted
+        template: >-
+          {{ if and (ne .PWD "~") (ne .PWD "/") }}{{ $parent := dir .PWD }}{{ if eq $parent "/" }}/{{ else if gt (len $parent) 26 }}…/{{ base $parent }}/{{ else }}{{ $parent }}/{{ end }}{{ end }}
+      - type: path
+        style: plain
+        foreground: p:lime
+        template: '<b>{{ if eq .PWD "~" }}~{{ else }}{{ .Folder }}{{ end }}</b>{{ if not .Writable }} <p:rose></>{{ end }}'
+        options:
+          style: folder
+
+      # Live Git state. Keep the branch legible even when several counters are active.
+      - type: git
+        min_width: 60
+        style: diamond
+        leading_diamond: '  '
+        trailing_diamond: ''
+        foreground: p:violet
+        background: p:surface
+        template: >-
+          {{ .HEAD }}{{ if gt .Ahead 0 }} <p:cyan>↑{{ .Ahead }}</>{{ end }}{{ if gt .Behind 0 }} <p:pink>↓{{ .Behind }}</>{{ end }}{{ if .Staging.Changed }} <p:mint>✓ {{ .Staging.String }}</>{{ end }}{{ if .Working.Changed }} <p:amber>  {{ .Working.String }}</>{{ end }}{{ if gt .StashCount 0 }} <p:muted>  {{ .StashCount }}</>{{ end }}
+        options:
+          branch_icon: ' '
+          branch_max_length: 18
+          fetch_status: true
+          fetch_stash_count: true
+
+  - type: prompt
+    alignment: right
+    overflow: hide
+    segments:
+      - type: aws
+        style: plain
+        foreground: p:amber
+        template: '  {{ .Profile }}{{ if .Region }} · {{ .Region }}{{ end }}  '
+      - type: kubectl
+        style: plain
+        foreground: p:cyan
+        template: '󱃾  {{ .Context }}{{ if .Namespace }}/{{ .Namespace }}{{ end }}  '
+        options:
+          parse_kubeconfig: true
+          display_error: false
+      - type: terraform
+        style: plain
+        foreground: p:violet
+        template: '󱁢  {{ .WorkspaceName }}  '
+        options:
+          fetch_version: false
+
+      # Active environments only. Reading these variables needs no Python process.
+      - type: text
+        style: plain
+        foreground: p:mint
+        template: '{{ if .Env.VIRTUAL_ENV }}  {{ base .Env.VIRTUAL_ENV }}  {{ else if .Env.CONDA_DEFAULT_ENV }}  {{ .Env.CONDA_DEFAULT_ENV }}  {{ end }}'
+      - type: node
+        style: plain
+        min_width: 80
+        cache:
+          strategy: folder
+          duration: 30s
+        foreground: p:mint
+        template: '{{ if .Full }}  {{ .Full }}  {{ end }}'
+        options:
+          display_mode: files
+          fetch_version: true
+      - type: text
+        style: plain
+        foreground: p:violet
+        template: '{{ if gt .Jobs 0 }}  {{ .Jobs }}  {{ end }}'
+      - type: executiontime
+        style: plain
+        foreground: p:muted
+        template: '󱎫  {{ .FormattedMs }} '
+        options:
+          threshold: 2000
+          style: austin
+
+  # Keep the error code beside the cursor even when the right block cannot fit.
+  - type: prompt
+    alignment: left
+    newline: true
+    segments:
+      - type: text
+        style: plain
+        foreground: p:connector
+        template: '└ '
+      - type: status
+        style: plain
+        foreground: p:mint
+        foreground_templates:
+          - '{{ if .Error }}p:rose{{ end }}'
+        template: '{{ if .Error }}{{ .Code }} {{ end }} '
+        options:
+          always_enabled: true
+
+transient_prompt:
+  foreground: p:rail
+  template: ' '
+secondary_prompt:
+  foreground: p:muted
+  template: '  · '
