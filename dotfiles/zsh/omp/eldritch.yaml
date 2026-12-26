@@ -1,5 +1,5 @@
 # yaml-language-server: $schema=https://raw.githubusercontent.com/JanDeDobbeleer/oh-my-posh/main/themes/schema.json
-# Eldritch Dark for Kitty and Maple Mono NF. Leave the terminal background visible.
+# Lime & Iris on Eldritch Dark, with separate colors for Git state.
 version: 3
 upgrade:
   auto: false
@@ -7,16 +7,17 @@ upgrade:
 
 palette:
   lime: "#D5FF57"
-  connector: "#BD80FF"
-  rail: "#7081b5"
-  muted: "#a1acd1"
-  cyan: "#66e4fd"
-  violet: "#c5afff"
-  surface: "#322c50"
-  mint: "#37f499"
-  amber: "#ffc47c"
-  rose: "#ff7987"
-  pink: "#fd92ce"
+  connector: "#B599FF"
+  rail: "#878399"
+  muted: "#A6A5BC"
+  violet: "#CBB9FF"
+  surface: "#2C2943"
+  mint: "#76E5B1"
+  amber: "#FFC47C"
+  rose: "#FF828E"
+  blue: "#A3C5FF"
+  cyan: "#79DFEF"
+  pink: "#F5A3D2"
 
 blocks:
   - type: prompt
@@ -45,7 +46,8 @@ blocks:
         options:
           style: folder
 
-      # Live Git state. Keep the branch legible even when several counters are active.
+      # Conflicts appear in both Git summaries. Show them once, outside the
+      # staged and working groups, so they never get a green check mark.
       - type: git
         min_width: 60
         style: diamond
@@ -53,8 +55,23 @@ blocks:
         trailing_diamond: ''
         foreground: p:violet
         background: p:surface
-        template: >-
-          {{ .HEAD }}{{ if gt .Ahead 0 }} <p:cyan>↑{{ .Ahead }}</>{{ end }}{{ if gt .Behind 0 }} <p:pink>↓{{ .Behind }}</>{{ end }}{{ if .Staging.Changed }} <p:mint>✓ {{ .Staging.String }}</>{{ end }}{{ if .Working.Changed }} <p:amber>  {{ .Working.String }}</>{{ end }}{{ if gt .StashCount 0 }} <p:muted>  {{ .StashCount }}</>{{ end }}
+        template: |-
+          {{- $staged := regexReplaceAll "x[0-9]+" .Staging.String "" | trim -}}
+          {{- $working := regexReplaceAll "x[0-9]+" .Working.String "" | trim -}}
+          {{- $conflicts := max .Working.Unmerged .Staging.Unmerged -}}
+          {{ .HEAD }}
+          {{- if gt .Ahead 0 }} <p:cyan>↑{{ .Ahead }}</>{{ end }}
+          {{- if gt .Behind 0 }} <p:pink>↓{{ .Behind }}</>{{ end }}
+          {{- if $conflicts }} <p:rose><b>!{{ $conflicts }}</b></>{{ end }}
+          {{- if $staged }} <p:mint>✓ {{ $staged }}</>{{ end }}
+          {{- if $working }} <p:amber> </>
+            {{- range (splitList " " $working) }}
+              {{- if hasPrefix "?" . }} <p:blue>{{ . }}</>
+              {{- else if hasPrefix "-" . }} <p:rose>{{ . }}</>
+              {{- else }} <p:amber>{{ . }}</>{{ end }}
+            {{- end }}
+          {{- end }}
+          {{- if gt .StashCount 0 }} <p:muted>  {{ .StashCount }}</>{{ end }}
         options:
           branch_icon: ' '
           branch_max_length: 18
@@ -71,7 +88,7 @@ blocks:
         template: '  {{ .Profile }}{{ if .Region }} · {{ .Region }}{{ end }}  '
       - type: kubectl
         style: plain
-        foreground: p:cyan
+        foreground: p:connector
         template: '󱃾  {{ .Context }}{{ if .Namespace }}/{{ .Namespace }}{{ end }}  '
         options:
           parse_kubeconfig: true
@@ -86,7 +103,7 @@ blocks:
       # Active environments only. Reading these variables needs no Python process.
       - type: text
         style: plain
-        foreground: p:mint
+        foreground: p:lime
         template: '{{ if .Env.VIRTUAL_ENV }}  {{ base .Env.VIRTUAL_ENV }}  {{ else if .Env.CONDA_DEFAULT_ENV }}  {{ .Env.CONDA_DEFAULT_ENV }}  {{ end }}'
       - type: node
         style: plain
@@ -94,7 +111,7 @@ blocks:
         cache:
           strategy: folder
           duration: 30s
-        foreground: p:mint
+        foreground: p:lime
         template: '{{ if .Full }}  {{ .Full }}  {{ end }}'
         options:
           display_mode: files
@@ -122,7 +139,7 @@ blocks:
         template: '└ '
       - type: status
         style: plain
-        foreground: p:mint
+        foreground: p:lime
         foreground_templates:
           - '{{ if .Error }}p:rose{{ end }}'
         template: '{{ if .Error }}{{ .Code }} {{ end }} '

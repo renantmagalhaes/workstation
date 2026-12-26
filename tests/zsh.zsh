@@ -114,6 +114,7 @@ if (( $+commands[oh-my-posh] )); then
     }
     wide=$(render_prompt --terminal-width 120 --status 127 --execution-time 3456)
     [[ $wide == *' '* && $wide == *'3.456s'* && $wide == *'127  '* ]] || fail "Git, duration or error prompt"
+    [[ $wide == *'✓ +1'* && $wide == *'?'<->* && $wide == *'~1'* ]] || fail "staged, untracked and modified Git counters"
     narrow=$(render_prompt --terminal-width 40 --status 0)
     [[ $narrow != *' '* && $narrow == *'└  '* ]] || fail "compact prompt"
     print 'Oh My Posh checks passed'
