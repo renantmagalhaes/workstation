@@ -1,10 +1,12 @@
 # Local styles must follow Oh My Zsh's lib/completion.zsh.
 # Use soft iris (#B599FF) for directories in lsd and completion listings.
-# Replace only the directory rule, including when reloading the shell.
+# World-writable (ow), sticky (st) and both (tw) take precedence over di.
+# CIFS mounts often report mode 0777, which would otherwise get a green background.
 if (( $+commands[lsd] )); then
   () {
+    local iris='01;38;2;181;153;255'
     local -a rules=(${(s.:.)LS_COLORS})
-    rules=("di=01;38;2;181;153;255" "${(@)rules:#di=*}")
+    rules=("di=$iris" "ow=$iris" "st=$iris" "tw=$iris" "${(@)rules:#(di|ow|st|tw)=*}")
     export LS_COLORS="${(j.:.)rules}"
   }
 fi

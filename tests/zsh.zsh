@@ -94,6 +94,28 @@ setopt errexit
 [[ $_comps[cd] == _cd && $+functions[z] == 1 ]] || fail "completion or zoxide"
 [[ $aliases[cat] == 'bat --paging=never' ]] || fail "cat pager"
 [[ $+functions[tailf] == 1 && $+aliases[tailf] == 0 ]] || fail "old tailf alias"
+if (( $+commands[lsd] )); then
+  (
+    unset NO_COLOR
+    for mode in 755 777 1755 1777; do
+      mkdir "$sandbox/$mode"
+      chmod "$mode" "$sandbox/$mode"
+      listing=$(command lsd -d --color always --icon always "$sandbox/$mode")
+      [[ $listing == *$'\e[38;2;181;153;255m'* && $listing != *$'\e[48;'* ]] || fail "directory color for mode $mode"
+    done
+    if [[ -r /proc/self/mountinfo ]] && (( $+commands[python3] && $+commands[script] )); then
+      # Use an existing Linux mount and a local namesake, with no mount privileges.
+      mkdir "$sandbox/777/proc"
+      chmod 777 "$sandbox/777/proc"
+      listing=$(script -qec 'python3 -IS "$HOME/.zsh/lsd-mounts.py" -1d --color always --icon always /proc "$HOME/../777/proc"' /dev/null)
+      bg=$'\e[48;2;59;48;96m'
+      [[ $listing == *"$bg"$'\e[38;2;213;255;87m \e[38;2;181;153;255m/proc\e[49m'* ]] || fail "mount highlight"
+      [[ $listing != *"$bg"*"$bg"* ]] || fail "highlight on local namesake"
+      [[ $listing != *''*''* && $listing != *$'\e]8;'* ]] || fail "false mount or leaked hyperlink"
+      [[ $(lsd -d /proc) == /proc ]] || fail "piped lsd output"
+    fi
+  )
+fi
 print -r -- 'plain text' > "file with spaces"
 [[ $(cat "file with spaces" 2>"$sandbox/warning") == 'plain text' && ! -s "$sandbox/warning" ]] || fail "cat output"
 git init -q

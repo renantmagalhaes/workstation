@@ -123,7 +123,25 @@ alias l='ls -F'
 # This file loads after Oh My Zsh, so restore the lsd-backed alias only when
 # the executable is actually available.
 if (( $+commands[lsd] )); then
-  alias ls='lsd --group-dirs first'
+  # Only decorate interactive Linux listings. Leave explicit hyperlinks intact.
+  function lsd {
+    if [[ ! -t 1 || ! -r /proc/self/mountinfo || ! -r $HOME/.zsh/lsd-mounts.py ||
+          -n ${(M)@:#--hyperlink*} ]] || (( ! $+commands[python3] )); then
+      command lsd "$@"
+      return
+    fi
+
+    # Skip Python for plain ls/ll in directories with no mounts underneath.
+    # Leave escaped mount paths and explicit operands to the full parser.
+    local dir=${PWD:A}
+    if [[ -z ${@:#-*} && $dir != *[[:space:]\\]* &&
+          $(</proc/self/mountinfo) != *" ${dir%/}/"* ]]; then
+      command lsd "$@"
+      return
+    fi
+    command python3 -IS "$HOME/.zsh/lsd-mounts.py" "$@"
+  }
+  alias ls='lsd --group-dirs=first'
   alias tree='lsd --tree'
 fi
 
