@@ -7,9 +7,9 @@ permission:
   exec-sticky: 81 # cyan
   no-access: 203 # red
 date:
-# hour-old: 105 # comment 20% lighter
-# day-old: 105 # comment
-# older: 103 # current line
+  hour-old: "#77CDA6"
+  day-old: "#6BB69D"
+  older: "#689D91"
 size:
   none: 59 # current line
   small: 105 # purple
