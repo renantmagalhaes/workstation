@@ -1,218 +1,97 @@
-# =====================
-# Check if command exists
-# =====================
 check_cmd() {
   command -v "$1" >/dev/null 2>&1
 }
 
-# =====================
-# OS Detection
-# =====================
-os_check=$(uname -s | tr '[:upper:]' '[:lower:]')
+# Zsh ties PATH and FPATH to these arrays. Keep the first occurrence, including
+# when the login shell, a parent terminal or a reload already added a directory.
+typeset -gU path fpath
+os_check=${OSTYPE%%[0-9.]*}
+[[ $OSTYPE == linux* ]] && os_check=linux
 
-# GUI-launched terminals do not necessarily inherit the PATH prepared by a
-# login shell. Make Nix profile packages available to every Zsh session,
-# including terminals started from a desktop launcher.
-case ":$PATH:" in
-  *":$HOME/.nix-profile/bin:"*) ;;
-  *) [[ -d "$HOME/.nix-profile/bin" ]] && export PATH="$HOME/.nix-profile/bin:$PATH" ;;
-esac
+is_wsl() {
+  [[ $os_check == linux ]] && {
+    [[ -n $WSL_INTEROP || -n $WSL_DISTRO_NAME ]] ||
+      grep -qiE '(microsoft|wsl)' /proc/sys/kernel/osrelease 2>/dev/null
+  }
+}
 
-# macos_check/linux_check: lowercase uname first-field, used by aliases.zsh's branching.
-macos_check=$(uname -a | awk '{print $1}' | awk '{print tolower($0)}')
-linux_check=$(uname -a | awk '{print $1}' | awk '{print tolower($0)}')
+# GUI terminals may start without the login profile.
+[[ -d $HOME/.nix-profile/bin ]] && path=("$HOME/.nix-profile/bin" "${path[@]}")
+if [[ $os_check == darwin ]]; then
+  for brew_bin in /opt/homebrew/bin/brew /usr/local/bin/brew; do
+    if [[ -x $brew_bin ]]; then
+      eval "$("$brew_bin" shellenv zsh)"
+      break
+    fi
+  done
+  unset brew_bin
+  path+=("/Applications/Visual Studio Code.app/Contents/Resources/app/bin")
+elif [[ $os_check == linux ]]; then
+  path=("$HOME/.local/bin" /usr/sbin /usr/share/code/bin "$HOME/.cargo/bin"
+        "$HOME/.local/share/nvim/mason/bin" "$HOME/go/bin" "${path[@]}")
+  if [[ -x /home/linuxbrew/.linuxbrew/bin/brew ]]; then
+    eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv zsh)"
+  fi
 
-# =====================
-# Oh My Zsh Plugins
-# =====================
-plugins=(
-  git
-  kubectl
-  zsh-completions
-  colored-man-pages
-  colorize
-  docker
-  docker-compose
-  tmux
-  virtualenv
-  git-auto-fetch
-  aws
-  sudo
-  copyfile
-  copybuffer
-  copypath
-  systemadmin
-  rsync
-  fzf
-  fzf-tab
-)
-
-# =====================
-# Custom Plugins
-# =====================
-ZSH_CUSTOM="${ZSH_CUSTOM:-$ZSH/custom}"
-
-# zsh-autopair (not part of OMZ)
-if [[ -r $ZSH_CUSTOM/plugins/zsh-autopair/autopair.zsh ]]; then
-  source $ZSH_CUSTOM/plugins/zsh-autopair/autopair.zsh
+  if is_wsl; then
+    path+=(/mnt/c/Windows /mnt/c/Windows/System32)
+    if check_cmd cmd.exe && check_cmd wslpath; then
+      win_profile=$(cmd.exe /c echo %USERPROFILE% 2>/dev/null | tr -d '\r')
+      if [[ -n $win_profile ]] && WIN_HOME=$(wslpath "$win_profile") && [[ $WIN_HOME == /* ]]; then
+        path+=("$WIN_HOME/AppData/Local/Microsoft/WindowsApps"
+               "$WIN_HOME/AppData/Local/Microsoft/WinGet/Links"
+               "$WIN_HOME/AppData/Local/Programs/Microsoft VS Code/bin")
+        if [[ -n $WSL_DISTRO_NAME && -x "$WIN_HOME/AppData/Local/Programs/Microsoft VS Code/bin/code" ]]; then
+          code() {
+            local arg
+            local -a args
+            for arg in "$@"; do
+              [[ -e $arg ]] && arg=${arg:A}
+              args+=("$arg")
+            done
+            "$WIN_HOME/AppData/Local/Programs/Microsoft VS Code/bin/code" \
+              -n --remote "wsl+$WSL_DISTRO_NAME" "${args[@]}"
+          }
+        fi
+      fi
+      unset win_profile
+    fi
+  fi
 fi
 
-# Oh My Zsh owns fzf initialization.
-# Loading `fzf --zsh` here as well duplicates its key bindings and completions.
+[[ -x $HOME/.fzf/bin/fzf ]] && path+=("$HOME/.fzf/bin")
 
-# =====================
-# Python virtualenv
-# =====================
+# Prefer system tools, with the dedicated OpenCode install first.
+path=(/usr/bin /bin "${path[@]}")
+[[ -d $HOME/.opencode/bin ]] && path=("$HOME/.opencode/bin" "${path[@]}")
+
 export WORKON_HOME="$HOME/.virtualenvs"
-export VIRTUALENVWRAPPER_PYTHON="/usr/bin/python3"
+export VIRTUALENVWRAPPER_PYTHON="${commands[python3]:-/usr/bin/python3}"
+export TMUX_TMPDIR='/tmp'
+unset MAILCHECK
 
-# =====================
-# Git Auto Fetch
-# =====================
-GIT_AUTO_FETCH_INTERVAL=10
-
-# =====================
-# History settings
-# =====================
 HISTFILE="$HOME/.zsh_history"
 HISTSIZE=1000000
 SAVEHIST=1000000
-setopt HIST_IGNORE_ALL_DUPS
-setopt HIST_FIND_NO_DUPS
+setopt HIST_IGNORE_ALL_DUPS HIST_FIND_NO_DUPS
 
-# =====================
-# WSL2 RAM cleanup alias
-# =====================
-alias drop_cache="sudo sh -c \"echo 3 > /proc/sys/vm/drop_caches && swapoff -a && swapon -a && echo 'Ram-cache and Swap Cleared'\""
-
-
-# =====================
-# Completion cache and preferences
-# =====================
-# Oh My Zsh initializes `compinit` later in the
-# startup sequence. Do not run it here as well: rebuilding the completion
-# table twice is the largest part of shell startup time.
+# Oh My Zsh runs compinit before it sources plugin scripts. Put the actual
+# completion definitions on fpath now, even on a cold start.
+ZSH_CUSTOM="${ZSH_CUSTOM:-$ZSH/custom}"
 ZSH_CACHE_DIR="${ZDOTDIR:-$HOME}/.zsh_cache"
 mkdir -p "$ZSH_CACHE_DIR"
-
-zstyle ':completion:*' matcher-list 'm:{a-zA-Z}={A-Za-z}'
-zstyle ':completion:*' rehash true
-zstyle ':completion:*' list-colors "${(s.:.)LS_COLORS}"
-zstyle ':completion:*' completer _expand _complete _ignored _approximate
-zstyle ':completion:*' menu select=2
-zstyle ':completion:*:descriptions' format '%U%F{cyan}%d%f%u'
-zstyle ':completion:*' accept-exact '*(N)'
-zstyle ':completion:*' use-cache on
-zstyle ':completion:*' cache-path "${ZSH_CACHE_DIR}/zcache"
-
-# ==========================================
-# fzf-tab config (Reliable Full-Width Layout)
-# ==========================================
-
-# 'fzf-command' is deliberately left unset so fzf-tab keeps its default, stable layout.
-
-# Set the preview command for the 'cd' completion.
-zstyle ':fzf-tab:complete:cd:*' fzf-preview 'lsd -a --tree --depth=1 $realpath || ls -la $realpath'
-
-# --- Your other working settings ---
-zstyle ':fzf-tab:*' prefix '·'
-zstyle ':completion:*:git-checkout:*' sort false
-zstyle ':completion:*:descriptions' format '[%d]'
-zstyle ':fzf-tab:*' switch-group '<' '>'
-# =====================
-# General tweaks
-# =====================
-unset MAILCHECK
-export TMUX_TMPDIR='/tmp'
-
-# =====================
-# Add paths depending on OS
-# =====================
-
-# --- Helper: robust WSL detection (WSL1 + WSL2, future-proof) ---
-is_wsl() {
-  # Primary: kernel release contains WSL
-  grep -qiE '(microsoft|wsl)' /proc/sys/kernel/osrelease 2>/dev/null && return 0
-
-  # Secondary: official WSL environment variables.
-  [[ -n "$WSL_INTEROP" || -n "$WSL_DISTRO_NAME" ]] && return 0
-
-  # Fallback: Windows mount point exists. Do not execute Windows programs
-  # during detection; native Linux must not invoke wsl.exe at startup.
-  [ -d /mnt/c ] && return 0
-
-  return 1
-}
-
-# Query Windows only after confirming that this is a WSL session.
-WSL_DEFAULT_DISTRO=""
-if is_wsl && check_cmd wsl.exe; then
-  WSL_DEFAULT_DISTRO=$(wsl.exe --list 2>/dev/null \
-    | iconv -f utf-16le -t utf-8 2>/dev/null \
-    | grep -m1 '(Default)' \
-    | sed 's/ (Default)//' \
-    | tr -d '\r\n')
+if [[ -d $ZSH_CUSTOM/plugins/zsh-completions/src ]]; then
+  fpath+=("$ZSH_CUSTOM/plugins/zsh-completions/src")
 fi
 
-# --- Helper: resolve Windows HOME directory safely (WSL only) ---
-get_win_home() {
-  local win_home
-  win_home="$(cmd.exe /c echo %USERPROFILE% 2>/dev/null | tr -d '\r')"
-  wslpath "$win_home"
-}
-
-if [[ $os_check == "darwin" ]]; then
-  # -----------------
-  # macOS
-  # -----------------
-  eval "$(/opt/homebrew/bin/brew shellenv)"
-  export PATH="$PATH:/Applications/Visual Studio Code.app/Contents/Resources/app/bin:/opt/homebrew/bin"
-
-elif [[ $os_check == "linux" ]]; then
-  # -----------------
-  # Linux (base)
-  # -----------------
-  export PATH="$HOME/.local/bin:/usr/sbin:/usr/share/code/bin:$HOME/.cargo/bin:$HOME/.local/share/nvim/mason/bin:$HOME/go/bin:$PATH"
-
-  # Linuxbrew (only if present)
-  [[ -x "/home/linuxbrew/.linuxbrew/bin/brew" ]] && eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"
-
-  # -----------------
-  # WSL-specific logic
-  # -----------------
-  if is_wsl; then
-    # Core Windows system paths (read-only, safe)
-    export PATH="$PATH:/mnt/c/Windows:/mnt/c/Windows/System32"
-
-    # Resolve Windows home dynamically (Linux user ≠ Windows user safe)
-    WIN_HOME="$(get_win_home)"
-
-    # Windows App Execution Aliases (user-writable → keep LAST)
-    export PATH="$PATH:$WIN_HOME/AppData/Local/Microsoft/WindowsApps:$WIN_HOME/AppData/Local/Microsoft/WinGet/Links:$WIN_HOME/AppData/Local/Programs/Microsoft VS Code/bin"
-
-    # -----------------
-    # Detect default WSL distro, then alias code to open remotely
-    # PowerShell handles UTF-16 encoding natively; first line = default distro
-    # -----------------
-
-    if [[ -n "$WSL_DEFAULT_DISTRO" ]]; then
-      code() {
-        local bin="$WIN_HOME/AppData/Local/Programs/Microsoft VS Code/bin/code"
-        local -a args=()
-        for arg in "$@"; do
-          [[ -e "$arg" ]] && arg="$(realpath "$arg")"
-          args+=("$arg")
-        done
-        "$bin" -n --remote "wsl+${WSL_DEFAULT_DISTRO}" "${args[@]}"
-      }
-    fi
-  fi
-
-else
-  echo "⚠️ OS check failed"
+GIT_AUTO_FETCH_INTERVAL=10
+plugins=(
+  git kubectl colored-man-pages colorize docker docker-compose tmux virtualenv
+  git-auto-fetch aws sudo copyfile copybuffer copypath systemadmin rsync
+)
+# fzf --zsh restores ZLE options and needs a terminal. fzf-tab wraps its
+# widgets after completion initialization and before syntax highlighting.
+if [[ -t 0 ]] && (( $+commands[fzf] )); then
+  plugins+=(fzf)
+  [[ -r $ZSH_CUSTOM/plugins/fzf-tab/fzf-tab.plugin.zsh ]] && plugins+=(fzf-tab)
 fi
-
-# =====================
-
-# Prefer system tools
-export PATH="/usr/bin:/bin:$PATH"

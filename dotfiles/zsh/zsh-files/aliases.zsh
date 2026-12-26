@@ -1,16 +1,38 @@
+# Older shells may still have the aliases these functions replaced.
+unalias tailf visearch 2>/dev/null || true
+
+# Load command aliases after Oh My Zsh so plugin setup uses the original tools.
+if (( $+commands[bat] )); then
+    alias bat='bat --style=plain --theme=OneHalfDark'
+    alias cat='bat --paging=never'
+    alias less='bat'
+
+    tailf() {
+        command tail -f "$@" | command bat --paging=never --style=plain --theme=OneHalfDark -l log
+    }
+
+    gitd() {
+        local changed
+        changed=$(git diff --name-only -z --relative --diff-filter=d) || return 1
+        [[ -n $changed ]] || return 0
+        command bat --diff -- ${(0)changed}
+    }
+fi
+
 # Alias with preview files on
 if check_cmd fzf && check_cmd bat; then
     alias pf="fzf --preview 'bat --color=always --style=numbers --line-range=:500 {}'"
 fi
 # crontab editor
-export VISUAL=vim
+export VISUAL="${VISUAL:-vim}"
 
 #Aliases
 alias pdf="evince"
 check_cmd apt-get && alias sudo="sudo "
 check_cmd nala && alias apt="nala"
 
-if check_cmd wsl.exe; then
+if is_wsl && check_cmd wsl.exe; then
+    check_cmd sdm.exe && alias sdm="sdm.exe"
     alias wsl-update="wsl.exe --update"
     alias wsl-shutdown="wsl.exe --shutdown"
     alias wsl-delete="wsl.exe --unregister"
@@ -18,8 +40,12 @@ if check_cmd wsl.exe; then
     alias wsl-rm-zone-file="find . -maxdepth 1 -type f -name '*Zone.Identifier*' -exec rm -rf {} +"
     alias wsl-list="wsl.exe --list"
     alias folder="explorer.exe"
-else
+elif [[ $os_check == darwin ]]; then
+    alias folder="open"
+elif check_cmd nautilus; then
     alias folder="nautilus"
+elif check_cmd xdg-open; then
+    alias folder="xdg-open"
 fi
 
 # Update every package manager that is actually installed. Each block is
@@ -50,41 +76,45 @@ update-all() {
 }
 
 # SYSTEM ALIASES
-if [[ $macos_check == "darwin" ]]; then
+if [[ $os_check == "darwin" ]]; then
     alias killtmux="killall tmux"
     alias python="python3"
     alias killvivaldi="killall Vivaldi"
 
-elif [[ $linux_check == "linux" ]]; then
+elif [[ $os_check == "linux" ]]; then
     alias killtmux="pidof tmux |xargs kill -9"
     alias python="python3"
     alias killedge="pidof msedge |xargs kill -9"
-    alias bluetooth-restart="sudo systemctl stop bluetooth.service && sudo rm -rf /var/lib/bluetooth/* && sudo systemctl start bluetooth.service"
+    alias bluetooth-restart="sudo systemctl restart bluetooth.service"
+    alias drop_cache="sudo sh -c 'echo 3 > /proc/sys/vm/drop_caches && swapoff -a && swapon -a && echo Ram-cache and Swap Cleared'"
     alias vga-info="lspci -nnk |grep -A3 VGA"
     alias flatpak-home-permission="sudo flatpak override --filesystem=home:ro"
     # LINUX UTILS
     alias mouse-battery='upower --dump |grep -A 5 mouse | egrep -oh '"'"'[0-9]*%'"'"''
-    alias ascii-image='jp2a --output=ascii.txt --colors $1'
+    alias ascii-image='jp2a --output=ascii.txt --colors'
     alias pdf-signature='xournal'
-
-else
-    echo "error on SO check"
 fi
 
 alias cp='cp -v'
 alias rm='rm -ir'
 alias mv='mv -iv'
-alias ln='ln -sriv'
+if [[ $os_check == darwin ]]; then
+    alias ln='ln -siv'
+else
+    alias ln='ln -sriv'
+fi
 check_cmd xclip && alias xclip='xclip -selection c'
 check_cmd fzf && alias files='fzf'
 command -v vim >/dev/null && alias vi='vim'
 
 ### Colorize commands
-alias grep='grep --color=auto'
-alias fgrep='fgrep --color=auto'
-alias egrep='egrep --color=auto'
-alias diff='diff --color=auto'
-alias ip='ip --color=auto'
+if [[ $os_check == linux ]]; then
+    alias grep='grep --color=auto'
+    alias fgrep='grep -F'
+    alias egrep='grep -E'
+    alias diff='diff --color=auto'
+    alias ip='ip --color=auto'
+fi
 
 ### LS & TREE
 alias ll='ls -la'
@@ -93,13 +123,9 @@ alias l='ls -F'
 # This file loads after Oh My Zsh, so restore the lsd-backed alias only when
 # the executable is actually available.
 if (( $+commands[lsd] )); then
-  alias ls='lsd'
+  alias ls='lsd --group-dirs first'
+  alias tree='lsd --tree'
 fi
-
-### Navigation
-# Re-register _cd completer after compinit (oh-my-zsh resets it if placed earlier).
-# This restores directory tab-completion for the custom cd() function wrapper.
-compdef _cd cd
 
 ### SSH-KEYGEN ###
 alias ssh-keygen-4096='ssh-keygen -t rsa -b 4096'
@@ -109,7 +135,11 @@ alias ssh-keygen-ed25519='ssh-keygen -t ed25519'
 if check_cmd nvim; then
     alias vi='nvim'
     if check_cmd fzf && check_cmd bat; then
-        alias visearch='nvim $(fzf --preview="bat --style=plain --color=always {}")'
+        visearch() {
+            local selected
+            selected=$(fzf --preview='bat --style=plain --color=always -- {}') || return 1
+            [[ -n $selected ]] && nvim -- "$selected"
+        }
     fi
 fi
 
@@ -139,7 +169,7 @@ alias nix-remove='nix-env --uninstall'
 alias nix-search='echo "Go to https://search.nixos.org/packages"'
 
 ### System ###
-check_cmd pipx && alias pip='pipx'
+(( $+commands[pipx] && ! $+commands[pip] )) && alias pip='pipx'
 check_cmd python && alias pip3='python -m pip'
 alias vinotes='vi ~/notes.md'
 check_cmd lazygit && alias lg='lazygit'

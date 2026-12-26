@@ -1,61 +1,46 @@
-# Purpose:       config file for zsh)
-#
-#Site        :https://renantmagalhaes.net
-#Author      :Renan Toesqui Magalhães <renantmagalhaes@gmail.com>
-#                                     <https://github.com/renantmagalhaes>
-#
-# ---------------------------------------------------------------
-
-# Path to your oh-my-zsh installation.
+# Environment, search paths and plugin configuration come first.
 export ZSH="$HOME/.oh-my-zsh"
-
-# Let Oh My Zsh update itself in the background rather than prompting on SSH
-# login. Check every 13 days, which is Oh My Zsh's default update cadence.
 zstyle ':omz:update' mode auto
 zstyle ':omz:update' frequency 13
+[[ -r ~/.zsh/main.zsh ]] && source ~/.zsh/main.zsh
+[[ -r ~/.zsh/programs.zsh ]] && source ~/.zsh/programs.zsh
 
-# Load the tiny deferral scheduler before startup work. The installer keeps
-# this plugin in Oh My Zsh's custom plugin directory.
-ZSH_DEFER_PLUGIN="${ZSH_CUSTOM:-$ZSH/custom}/plugins/zsh-defer/zsh-defer.plugin.zsh"
-[[ -r "$ZSH_DEFER_PLUGIN" ]] && source "$ZSH_DEFER_PLUGIN"
-unset ZSH_DEFER_PLUGIN
-
-# Load configs
-[[ -f ~/.zsh/main.zsh ]] && source ~/.zsh/main.zsh
-[[ -f ~/.zsh/programs.zsh ]] && source ~/.zsh/programs.zsh
-[[ -f ~/.zsh/functions.zsh ]] && source ~/.zsh/functions.zsh
-[[ -f ~/.zsh/extras.zsh ]] && source ~/.zsh/extras.zsh
-source $ZSH/oh-my-zsh.sh
-[[ -f ~/.zsh/aliases.zsh ]] && source ~/.zsh/aliases.zsh
-
-# These two plugins are documented as safe zsh-defer candidates. Loading them
-# after the prompt is available makes startup feel instant without deferring
-# completion or prompt setup, which are more order-sensitive.
-ZSH_AUTOSUGGESTIONS_PLUGIN="$ZSH_CUSTOM/plugins/zsh-autosuggestions/zsh-autosuggestions.zsh"
-ZSH_SYNTAX_HIGHLIGHTING_PLUGIN="$ZSH_CUSTOM/plugins/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh"
-for plugin in "$ZSH_AUTOSUGGESTIONS_PLUGIN" "$ZSH_SYNTAX_HIGHLIGHTING_PLUGIN"; do
-  [[ -r "$plugin" ]] || continue
-  if (( $+functions[zsh-defer] )); then
-    zsh-defer source "$plugin"
-  else
-    source "$plugin"
-  fi
-done
-unset ZSH_AUTOSUGGESTIONS_PLUGIN ZSH_SYNTAX_HIGHLIGHTING_PLUGIN plugin
-
-# zoxide
-if (( $+commands[zoxide] )); then
-  if (( $+functions[zsh-defer] )); then
-    # Run after the first idle cycle: zoxide is useful, but it needn't delay
-    # the first prompt. Default zsh-defer refresh actions keep ZLE in sync.
-    zsh-defer -c 'eval "$(zoxide init zsh)"'
-  else
-    eval "$(zoxide init zsh)"
-  fi
+if [[ -r "$ZSH/oh-my-zsh.sh" ]]; then
+  source "$ZSH/oh-my-zsh.sh"
+elif (( ! $+functions[compdef] )); then
+  autoload -Uz compinit
+  compinit
 fi
 
-# Oh my posh
-eval "$(oh-my-posh init zsh --config $HOME/.config/omp/oh-my-posh-minimal.yaml)"
+# Prevent interactive aliases (including those from a previous source) from
+# being expanded into function bodies, e.g. mv -iv during cache maintenance.
+() {
+  setopt localoptions noaliases
+  [[ -r ~/.zsh/functions.zsh ]] && source ~/.zsh/functions.zsh
+}
+[[ -r ~/.zsh/completion.zsh ]] && source ~/.zsh/completion.zsh
+[[ -r ~/.zsh/aliases.zsh ]] && source ~/.zsh/aliases.zsh
 
-# opencode
-export PATH=$HOME/.opencode/bin:$PATH
+if (( $+commands[oh-my-posh] )) && [[ -r $HOME/.config/omp/oh-my-posh-minimal.yaml ]]; then
+  eval "$(oh-my-posh init zsh --config "$HOME/.config/omp/oh-my-posh-minimal.yaml")"
+fi
+# Register chpwd before the first cd, even if ZLE never becomes idle.
+if (( $+commands[zoxide] )); then
+  eval "$(zoxide init zsh)"
+fi
+
+# Install key bindings before the two plugins that wrap ZLE widgets.
+if [[ -t 0 ]]; then
+  [[ -r $ZSH_CUSTOM/plugins/zsh-autopair/autopair.zsh ]] && source "$ZSH_CUSTOM/plugins/zsh-autopair/autopair.zsh"
+  [[ -r $ZSH_CUSTOM/plugins/zsh-defer/zsh-defer.plugin.zsh ]] && source "$ZSH_CUSTOM/plugins/zsh-defer/zsh-defer.plugin.zsh"
+  for plugin in zsh-autosuggestions zsh-syntax-highlighting; do
+    plugin_file="$ZSH_CUSTOM/plugins/$plugin/$plugin.zsh"
+    [[ -r $plugin_file ]] || continue
+    if (( $+functions[zsh-defer] )); then
+      zsh-defer source "$plugin_file"
+    else
+      source "$plugin_file"
+    fi
+  done
+  unset plugin_file plugin
+fi

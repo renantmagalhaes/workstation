@@ -62,12 +62,27 @@ docs/             notes for specific setups (Debian + NVIDIA, Windows, macOS)
 | ------------ | ------------------------------------- | ------------- |
 | `mangowm/`   | `~/.config/mango`                     | `mangowm`     |
 | `nvim/`      | `~/.config/nvim`                      | `nvim`        |
-| `zsh/`       | `~/.zshrc`, `~/.zsh`, `~/.config/omp` | `zsh`         |
+| `zsh/`       | `~/.zshenv` (if absent), `~/.zshrc`, `~/.zsh`, `~/.config/omp`, `~/.config/lsd` | `zsh` |
 | `tmux/`      | `~/.tmux.conf(.local)`                | `tmux`        |
 | `kitty/`     | `~/.config/kitty`                     | `kitty`       |
 | `fastfetch/`, `btop/`, `fd/` | `~/.config/...`       | `cli-configs` |
 
 `install.sh` also links `~/.dotfiles` to `dotfiles/`; the MangoWM config refers to its scripts through that path.
+
+### Zsh
+
+The optional `~/.zshenv` link skips the distribution's early `compinit` in interactive shells.
+`~/.zshrc` sets paths and program defaults, loads Oh My Zsh, then applies local functions,
+completion styles and aliases. The prompt and zoxide are ready before the first command.
+Autosuggestions and syntax highlighting load when the line editor is idle.
+
+With fzf, fd and zoxide installed, `cd` opens the directory picker. Use `cd .` for parents,
+`cd -` for recent directories and Ctrl+F in the picker to search under home.
+Opening the main picker removes missing paths from `~/.local/share/zsh/cd_scores.db` and
+zoxide. A disconnected mount can also look like a missing path.
+Use `builtin cd` for native Zsh navigation and `command cat` for the system concatenation tool.
+
+Run `zsh -f tests/zsh.zsh` with bat, fd, fzf, git and zoxide installed to test the shell in a temporary home.
 
 ## Tests
 

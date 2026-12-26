@@ -27,7 +27,7 @@ modules=("$@")
 declare -A EXPECT=(
 	[go]="go" [node]="node yarn" [nix]="nix"
 	[brew]="brew nvim bat delta rg lazygit lazydocker gh codex gemini"
-	[vscode]="code" [zsh]="oh-my-posh ~/.zshrc" [tmux]="~/.tmux.conf"
+	[vscode]="code" [zsh]="oh-my-posh ~/.zshrc ~/.zshenv ~/.zsh" [tmux]="~/.tmux.conf"
 	[kitty]="kitty ~/.config/kitty" [browsers]="vivaldi-snapshot google-chrome zen" [cli-configs]="~/.config/fastfetch" [python-tools]="pylint"
 )
 expect=""

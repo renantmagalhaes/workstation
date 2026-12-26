@@ -1,12 +1,14 @@
 # Colormap
 function colormap() {
+  local i
   for i in {0..255}; do print -Pn "%K{$i}  %k%F{$i}${(l:3::0:)i}%f " ${${(M)$((i%6)):#3}:+$'\n'}; done
 }
 
 
 ### pw generator
 function pw () {
-    pwgen -sync "${1:-48}" -1 | if command -v pbcopy > /dev/null 2>&1; then pbcopy; else xclip; fi
+    setopt localoptions pipefail
+    pwgen -sync "${1:-48}" -1 | clipcopy
 }
 
 ### get weather
@@ -15,49 +17,58 @@ function weather () {
 }
 
 function ip-geolocation() {
-    curl http://ip-api.com/json/$1 | jq .
+    curl -fsS "http://ip-api.com/json/$1" | jq .
 }
 
 ### find alias
 function find-folder () {
-  find "${1:-.}" -type d -iname "$2" -exec bat {} +
+  find "${1:-.}" -type d -iname "${2:-*}" -print
 }
 
 function find-folder-root () {
-  sudo find "${1:-.}" -type d -iname "$2" -exec bat {} +
+  sudo find "${1:-.}" -type d -iname "${2:-*}" -print
 }
 
 function find-file () {
-  find "${1:-.}" -type f -iname "$2" -exec bat {} +
+  [[ -n $2 ]] || { print -u2 "Usage: find-file directory pattern"; return 2; }
+  find "${1:-.}" -type f -iname "$2" -exec bat --paging=never -- {} +
 }
 
 function find-file-root () {
-  sudo find "${1:-.}" -type f -iname "$2" -exec bat {} +
+  [[ -n $2 ]] || { print -u2 "Usage: find-file-root directory pattern"; return 2; }
+  sudo find "${1:-.}" -type f -iname "$2" -exec bat --paging=never -- {} +
 }
 
 
 ## docker remove all
 
 function docker-remove-all () {
-    sudo docker stop $(sudo docker ps -aq)
-    sudo docker rm $(sudo docker ps -aq)
-    sudo docker rmi $(sudo docker images -q)
-    sudo docker volume rm $(sudo docker volume ls -q)
-    sudo docker network rm $(sudo docker network ls -q)
+    local ids
+    ids=$(sudo docker ps -q) || return 1
+    [[ -z $ids ]] || sudo docker stop "${(@f)ids}" || return 1
+    ids=$(sudo docker ps -aq) || return 1
+    [[ -z $ids ]] || sudo docker rm "${(@f)ids}" || return 1
+    ids=$(sudo docker images -q) || return 1
+    [[ -z $ids ]] || sudo docker rmi "${(@uf)ids}" || return 1
+    ids=$(sudo docker volume ls -q) || return 1
+    [[ -z $ids ]] || sudo docker volume rm "${(@f)ids}" || return 1
+    # Docker's built-in bridge, host and none networks cannot be removed.
+    ids=$(sudo docker network ls -q --filter type=custom) || return 1
+    [[ -z $ids ]] || sudo docker network rm "${(@f)ids}"
 }
 
 ## docker update compose
 
 function docker-compose-update-images () {
     { echo "~~ $(date) ~~"; docker images; } >> ~/dockerImages.log
-    docker compose pull
-    docker compose up -d --force-recreate
+    docker compose pull || return 1
+    docker compose up -d --force-recreate || return 1
     docker image prune
 }
 
-## Copy direcory to clipboard
+## Copy directory to clipboard
 function copydir {
-  pwd | tr -d "\r\n" | xclip
+  print -rn -- "$PWD" | clipcopy
 }
 
 ## Check the number of redirects a URL have
@@ -65,10 +76,11 @@ function url-redirect() {
     local URL=$1
     local REDIRECTS=0
 
-    while true; do
-        local OUTPUT=$(curl -s -o /dev/null -w "%{http_code} %{redirect_url}\n" "$URL")
-        local HTTP_CODE=$(echo "$OUTPUT" | cut -d' ' -f1)
-        local NEW_URL=$(echo "$OUTPUT" | cut -d' ' -f2)
+    local OUTPUT HTTP_CODE NEW_URL
+    while (( REDIRECTS < 20 )); do
+        OUTPUT=$(curl -sS -o /dev/null -w "%{http_code} %{redirect_url}" -- "$URL") || return 1
+        HTTP_CODE=${OUTPUT%% *}
+        NEW_URL=${OUTPUT#* }
 
         if [[ "$HTTP_CODE" == "301" ]] || [[ "$HTTP_CODE" == "302" ]] || [[ "$HTTP_CODE" == "303" ]] || [[ "$HTTP_CODE" == "307" ]] || [[ "$HTTP_CODE" == "308" ]]; then
             echo "$URL -> $NEW_URL"
@@ -77,9 +89,11 @@ function url-redirect() {
         else
             echo "Final URL: $URL"
             echo "Total redirects: $REDIRECTS"
-            break
+            return 0
         fi
     done
+    print -u2 -- "Too many redirects"
+    return 1
 }
 
 ## Launch Strem.IO companion app for web
@@ -127,7 +141,8 @@ random_mac() {
 # Generates a random SMBIOS UUID
 function random_smbios() {
   # Use openssl to get 16 random bytes as a hex string (32 hex characters total)
-  local random_hex=$(openssl rand -hex 16)
+  local random_hex
+  random_hex=$(openssl rand -hex 16) || return 1
   
   # Split into 5 parts: 8-4-4-4-12
   local part1=${random_hex:0:8}
@@ -136,7 +151,9 @@ function random_smbios() {
   local part4=${random_hex:16:4}
   local part5=${random_hex:20:12}
   
-  # Print in SMBIOS (UUIDv4) format
+  # Set the version and variant bits for UUIDv4.
+  part3="4${part3[2,-1]}"
+  part4="$(printf '%x' $(( (16#$part4[1] & 3) | 8 )))${part4[2,-1]}"
   echo "${part1}-${part2}-${part3}-${part4}-${part5}"
 }
 
@@ -148,12 +165,13 @@ function vim-delete-config() {
   echo "  - ~/.cache/nvim"
   echo
   echo "Type 'DELETE' to confirm:"
-  read -r user_input
+  local user_input
+  read -r user_input || return 1
 
   if [[ $user_input == "DELETE" ]]; then
     rm -rf ~/.local/share/nvim \
            ~/.local/state/nvim \
-           ~/.cache/nvim
+           ~/.cache/nvim || return 1
     echo "Neovim directories removed."
   else
     echo "Operation canceled."
@@ -162,15 +180,25 @@ function vim-delete-config() {
 
 # Wipes all Git history, keeping only the current working-tree files as one commit.
 # Usage: git-nuke-history ["commit message"]
-git-nuke-history() {
-  local root
+git-nuke-history() (
+  local root reply del_reply
+  # A caller's Git environment must not redirect initialization or staging.
+  if [[ -n $GIT_DIR || -n $GIT_WORK_TREE || -n $GIT_INDEX_FILE ]]; then
+    print -u2 -- "Cannot reset history with a Git directory, worktree or index override."
+    return 1
+  fi
   root=$(git rev-parse --show-toplevel 2>/dev/null) || {
     echo "✖ Not inside a Git repo."
     return 1
   }
 
+  if [[ ! -d "$root/.git" || -d "$root/.git/worktrees" || -d "$root/.git/modules" ]]; then
+    print -u2 -- "Cannot reset history in a linked worktree or repository with worktrees or submodules."
+    return 1
+  fi
+
   local origin_url branch
-  origin_url=$(git -C "$root" config --get remote.origin.url)
+  origin_url=$(git -C "$root" config --get remote.origin.url) || origin_url=
   branch=$(git -C "$root" branch --show-current)
   [[ -z "$branch" ]] && branch="main"
 
@@ -190,7 +218,7 @@ git-nuke-history() {
   fi
   echo
   echo "Type RESET (all caps) to proceed:"
-  read -r reply
+  read -r reply || return 1
   if [[ "$reply" != "RESET" ]]; then
     echo "Aborted: did not type RESET."
     return 1
@@ -199,15 +227,23 @@ git-nuke-history() {
   builtin cd "$root" || return 1
 
   local msg="${1:-Initial commit}"
-  local backup="${TMPDIR:-/tmp}/git-nuke-backup-$(date +%s)-$$"
+  local backup
+  backup=$(mktemp -d "${TMPDIR:-/tmp}/git-nuke-backup.XXXXXXXX") || return 1
+  if [[ ${backup:A} == "${root:A}"/* ]]; then
+    rmdir "$backup"
+    print -u2 -- "Choose a TMPDIR outside the repository before resetting history."
+    return 1
+  fi
 
   echo "→ Backing up .git to $backup (safety net for this run only)…"
-  mv .git "$backup" || { echo "✖ Failed to back up .git. Aborting."; return 1; }
+  mv .git "$backup/.git" || { echo "✖ Failed to back up .git. Aborting."; return 1; }
 
   _git_nuke_restore() {
-    echo "✖ $1 Restoring previous .git — nothing was lost."
-    rm -rf .git
-    mv "$backup" .git
+    print -ru2 -- "$1 Restoring .git from $backup"
+    if [[ -e .git ]]; then
+      mv .git "$backup/failed-init" || return 1
+    fi
+    mv "$backup/.git" .git || return 1
   }
 
   echo "→ Re-initializing repo on branch '$branch'…"
@@ -216,9 +252,12 @@ git-nuke-history() {
     return 1
   fi
 
-  [[ -n "$origin_url" ]] && git remote add origin "$origin_url"
+  if [[ -n "$origin_url" ]] && ! git remote add origin "$origin_url"; then
+    _git_nuke_restore "Failed to configure origin."
+    return 1
+  fi
 
-  git add -A
+  git add -A || { _git_nuke_restore "Could not stage files."; return 1; }
   if ! git commit -q -m "$msg"; then
     _git_nuke_restore "Nothing to commit (or commit failed)."
     return 1
@@ -231,19 +270,20 @@ git-nuke-history() {
       return 1
     fi
 
-    local other_branches
-    other_branches=$(git branch -r 2>/dev/null \
-      | sed 's#^[* ]*origin/##' \
-      | grep -v -x -e "HEAD -> .*" -e "$branch")
+    # A fresh repository only has a tracking ref for the branch just pushed.
+    local refs other_branches
+    refs=$(git ls-remote --heads origin) || {
+      print -ru2 -- "Could not list remote branches. Local backup retained at $backup"
+      return 1
+    }
+    other_branches=$(print -r -- "$refs" | cut -f2 | sed 's#^refs/heads/##' | grep -Fxv -- "$branch") || other_branches=
     if [[ -n "$other_branches" ]]; then
       echo "→ Other remote branches still exist:"
-      echo "$other_branches" | sed 's/^/    /'
+      print -r -- "$other_branches" | sed 's/^/    /'
       echo "Type DELETE-REMOTE-BRANCHES to delete them all, or press enter to keep them:"
-      read -r del_reply
+      read -r del_reply || del_reply=
       if [[ "$del_reply" == "DELETE-REMOTE-BRANCHES" ]]; then
-        echo "$other_branches" | while IFS= read -r b; do
-          [[ -n "$b" ]] && git push origin --delete "$b"
-        done
+        git push origin --delete -- "${(@f)other_branches}" || return 1
       else
         echo "→ Kept other remote branches."
       fi
@@ -251,17 +291,16 @@ git-nuke-history() {
   fi
 
   echo "→ Cleaning up backup and running garbage collection…"
-  rm -rf "$backup"
-  git reflog expire --expire-unreachable=now --all
-  git gc -q --prune=now --aggressive
-  unfunction _git_nuke_restore
+  git reflog expire --expire-unreachable=now --all || return 1
+  git gc -q --prune=now --aggressive || return 1
+  rm -rf "$backup" || return 1
 
   echo "🎉 Done! Repo now has a single commit on '$branch'."
-}
+)
 
 # ==============================================================================
 #
-# git_optimize_repo
+# git-optimize-repo
 #
 # A comprehensive, interactive Zsh function to clean, optimize, and diagnose
 # the local Git repository.
@@ -270,28 +309,21 @@ git-nuke-history() {
 #   1. Add this function to your Zsh configuration (e.g., ~/.zsh/functions.zsh).
 #   2. Source the file in your .zshrc: `source ~/.zsh/functions.zsh`
 #   3. Restart your shell or run `source ~/.zshrc`.
-#   4. Navigate to a Git repository and run the command: `git_optimize_repo`
+#   4. Navigate to a Git repository and run the command: `git-optimize-repo`
 #
 # ==============================================================================
-git-optimize-repo() {
+git-optimize-repo() (
   # --- Safety Check: Ensure we are in a Git repository ---
-  if ! git rev-parse --is-inside-work-tree > /dev/null 2>&1; then
+  if [[ $(git rev-parse --is-inside-work-tree 2>/dev/null) != true ]]; then
     echo "\e[31mError: Not inside a Git repository.\e[0m"
     return 1
   fi
 
   # --- Helper function for user confirmation ---
   _ask_for_confirmation() {
-    local prompt="$1"
-    while true; do
-      read -q "REPLY?$prompt (y/n): "
-      echo # Move to the next line after user input
-      case "$REPLY" in
-        [Yy]) return 0 ;; # Success (yes)
-        [Nn]) return 1 ;; # Failure (no)
-        *) echo "\e[33mPlease answer y or n.\e[0m" ;;
-      esac
-    done
+    local REPLY
+    read -q "REPLY?$1 (y/n): " || { echo; return 1; }
+    echo
   }
 
   # --- Start of Optimization Steps ---
@@ -307,7 +339,7 @@ git-optimize-repo() {
 
   # Perform a dry run first to show what would be deleted.
   local untracked_files
-  untracked_files=$(git clean -ndx)
+  untracked_files=$(git clean -ndx) || return 1
 
   if [[ -z "$untracked_files" ]]; then
     echo "\e[32m✔ No untracked files to clean.\e[0m"
@@ -316,7 +348,7 @@ git-optimize-repo() {
     echo "\e[33m$untracked_files\e[0m"
     if _ask_for_confirmation "Do you want to permanently delete these files?"; then
       echo "Cleaning repository..."
-      git clean -fdx
+      git clean -fdx || return 1
       echo "\e[32m✔ Untracked files have been deleted.\e[0m"
     else
       echo "\e[37mSkipped cleaning untracked files.\e[0m"
@@ -331,7 +363,7 @@ git-optimize-repo() {
 
   if _ask_for_confirmation "Do you want to run garbage collection?"; then
     echo "Running aggressive garbage collection..."
-    git gc --prune=now --aggressive
+    git gc --prune=now --aggressive || return 1
     echo "\e[32m✔ Repository garbage collection complete.\e[0m"
   else
     echo "\e[37mSkipped garbage collection.\e[0m"
@@ -347,7 +379,7 @@ git-optimize-repo() {
     echo "Repacking objects..."
     # -a: pack all reachable objects
     # -d: delete redundant loose objects after packing
-    git repack -ad
+    git repack -ad || return 1
     echo "\e[32m✔ Repository objects have been repacked.\e[0m"
   else
     echo "\e[37mSkipped repacking.\e[0m"
@@ -396,7 +428,7 @@ git-optimize-repo() {
   echo "---------------------------------------------------"
 
   echo "\n\e[1;32mOptimization and analysis process finished!\e[0m"
-}
+)
 
 # Open the current repo's remote URL (e.g. GitHub/GitLab page) in the default browser.
 # Usage: git-open-remote [remote-name]  (defaults to "origin")
@@ -421,9 +453,7 @@ git-open-remote() {
     url="${url/://}"
     url="https://${url}"
   elif [[ "$url" == ssh://git@* ]]; then
-    url="${url#ssh://git@}"
-    url="${url/://}"
-    url="https://${url}"
+    url="https://${url#ssh://git@}"
   elif [[ "$url" == git://* ]]; then
     url="https://${url#git://}"
   fi
@@ -463,232 +493,185 @@ git-open-remote() {
   fi
 }
 
-# A multi-purpose cd command with a powerful fzf-based menu.
-# Automatically includes subdirectories from your zoxide history,
-# and allows for a deep filesystem search with Ctrl+F.
-# _CD_ACTIVE guards against chpwd hooks re-entering this function (e.g. enhancd).
-typeset -g _CD_ACTIVE=0
-typeset -g _CD_SCORE_FILE="${HOME}/.local/share/zsh/cd_scores.db"
-# Set once the merge/dedupe integrity check below has run this session, so it
-# doesn't re-scan the whole score file (wc + awk + sort + wc, ~10ms measured)
-# on every single `cd`. That per-cd tax was the main cause of noticeable
-# lag entering folders — it was unconditional regardless of git status.
-typeset -g _CD_SCORES_VALIDATED=0
+# The picker combines our frequency scores, zoxide and its immediate subfolders.
+typeset -g _CD_SCORE_FILE="$HOME/.local/share/zsh/cd_scores.db"
 
-# Initialize the score database if it doesn't exist, and prune/merge duplicate or relative paths
-_cd_init_scores() {
-    # Re-set if empty (e.g. functions restored without globals); an empty path
-    # made every caller write a stray ".tmp" into the current directory.
-    : "${_CD_SCORE_FILE:=${HOME}/.local/share/zsh/cd_scores.db}"
-    local score_dir="${_CD_SCORE_FILE%/*}"
-    [[ ! -d "$score_dir" ]] && mkdir -p "$score_dir"
-    [[ ! -f "$_CD_SCORE_FILE" ]] && touch "$_CD_SCORE_FILE"
-
-    (( _CD_SCORES_VALIDATED )) && return
-    _CD_SCORES_VALIDATED=1
-
-    # Merge duplicate paths by summing their scores, and prune relative paths
-    local total_lines unique_paths
-    total_lines=$(wc -l < "$_CD_SCORE_FILE" 2>/dev/null || echo 0)
-    unique_paths=$(awk -F: '{
-        path = $1
-        for (i = 2; i < NF; i++) {
-            path = path ":" $i
-        }
-        print path
-    }' "$_CD_SCORE_FILE" 2>/dev/null | sort -u | wc -l || echo 0)
-
-    if (( total_lines != unique_paths )) || grep -q -E '^[^/]' "$_CD_SCORE_FILE" 2>/dev/null; then
-        local temp_file="${_CD_SCORE_FILE}.tmp"
-        awk -F: '
-            NF >= 2 {
-                score = $NF
-                path = $1
-                for (i = 2; i < NF; i++) {
-                    path = path ":" $i
-                }
-                if (path ~ /^\//) {
-                    scores[path] += score
-                }
-            }
-            END {
-                for (p in scores) {
-                    print p":"scores[p]
-                }
-            }
-        ' "$_CD_SCORE_FILE" > "$temp_file" 2>/dev/null
-        mv -f "$temp_file" "$_CD_SCORE_FILE" 2>/dev/null
-    fi
+# A failed stat can also mean permission denied or an I/O error. Hide those
+# entries, but only forget missing paths and paths replaced with files.
+_cd_is_stale() {
+    zmodload zsh/system || return 1
+    local -i ERRNO=0
+    [[ -d $1 ]] && return 1
+    [[ $ERRNO == 0 || $errnos[ERRNO] == (ENOENT|ENOTDIR) ]]
 }
 
-# Record a directory selection with a score increment (always absolute paths)
-_cd_record_selection() {
-    local target_dir="$1"
+# Keep the existing /absolute/path:score format. Only the final colon separates
+# the score. Serialize updates across terminals, including cleanup during fzf.
+_cd_scores() {
+    emulate -L zsh
+    local action=$1 target=${2-} db=${_CD_SCORE_FILE:-$HOME/.local/share/zsh/cd_scores.db}
+    local lock tmp contents line dir score index
+    local -a records
+    local -A scores
+    local -i dirty=0
 
-    # Ensure target_dir is an absolute path.
-    # Since this is called after builtin cd succeeds, the target directory is the current PWD.
-    if [[ "$target_dir" != /* ]]; then
-        target_dir="$PWD"
-    fi
-    
-    _cd_init_scores
-    
-    # Use awk to safely handle special characters in paths and update/insert score
-    local temp_file="${_CD_SCORE_FILE}.tmp"
-    awk -v dir="$target_dir" -F: '
-        {
-            path = $1
-            for (i = 2; i < NF; i++) {
-                path = path ":" $i
-            }
-            score = $NF
-            if (path == dir) {
-                print dir ":" (score + 1)
-                found = 1
-                next
-            }
-            print $0
-        }
-        END {
-            if (!found) {
-                print dir ":1"
-            }
-        }
-    ' "$_CD_SCORE_FILE" > "$temp_file"
-    
-    mv -f "$temp_file" "$_CD_SCORE_FILE" >/dev/null 2>&1
-}
-
-# Get sorted directories by score, then deduplicated
-_cd_get_scored_dirs() {
-    _cd_init_scores
-    
-    # Cache zoxide results to avoid calling it multiple times
-    local zoxide_list
-    zoxide_list=$(zoxide query -l 2>/dev/null) || return 1
-    local -a zoxide_dirs
-    zoxide_dirs=("${(f)zoxide_list}")
-
-    # Build directory list: scored dirs → zoxide dirs → zoxide subdirs.
-    # `fd` accepts multiple search paths in one call, so we search across
-    # every zoxide dir in a single process. This used to be `xargs -I {} fd
-    # ... "{}"`, spawning one `fd` subprocess PER zoxide dir — 227 sequential
-    # spawns measured on this machine (~1.7s), the entire reason the
-    # interactive picker was slow while a direct `cd /path` stayed instant.
+    [[ -d ${db:h} ]] || mkdir -p -- "${db:h}" || return 1
+    zmodload zsh/system || return 1
+    : >> "$db.lock" || return 1
+    zsystem flock -t 1 -i 0.01 -f lock "$db.lock" || return 1
     {
-        sort -t: -k2 -rn "$_CD_SCORE_FILE" 2>/dev/null | cut -d: -f1
-        [[ -n "$zoxide_list" ]] && print -l -- "${zoxide_dirs[@]}"
-        [[ -n "$zoxide_list" ]] && fd --max-depth 1 --type d . "${zoxide_dirs[@]}" 2>/dev/null
-    } | awk '!seen[$0]++'
+        if [[ -f $db ]]; then
+            contents=$(<"$db") || return 1
+            records=(${(f)contents})
+        fi
+
+        if [[ $action == add ]]; then
+            [[ $target == /* && $target != *$'\n'* ]] || return 0
+            # Find this exact path without stat'ing or re-parsing every entry.
+            # (b) quotes glob characters, (i) returns length + 1 if absent.
+            index=${records[(i)${(b)target}:<->]}
+            score=${records[index]##*:}
+            records[index]="$target:$(( ${score:-0} + 1 ))"
+            dirty=1
+        else
+            for line in "${records[@]}"; do
+                if [[ $line != /*:<-> ]]; then
+                    dirty=1
+                    continue
+                fi
+                dir=${line%:*}
+                score=${line##*:}
+                if { [[ $action == list && ! -d $dir ]] && _cd_is_stale "$dir"; } ||
+                   [[ $action == forget && $dir == "$target" ]]; then
+                    dirty=1
+                    continue
+                fi
+                [[ -n ${scores[$dir]} ]] && dirty=1
+                scores[$dir]=$(( ${scores[$dir]:-0} + score ))
+            done
+            if (( dirty )); then
+                records=()
+                for dir in "${(@k)scores}"; do
+                    records+=("$dir:${scores[$dir]}")
+                done
+            fi
+        fi
+        if (( dirty )); then
+            tmp=$(mktemp "$db.XXXXXXXX") || return 1
+            print -rC1 -- "${records[@]}" >| "$tmp" || return 1
+            command mv -f -- "$tmp" "$db" || return 1
+        fi
+    } always {
+        zsystem flock -u "$lock"
+        [[ -z $tmp || ! -e $tmp ]] || command rm -f -- "$tmp"
+    }
+
+    if [[ $action == list ]]; then
+        for dir in "${(@k)scores}"; do
+            [[ -d $dir ]] && print -r -- "${scores[$dir]}"$'\t'"$dir"
+        done | sort -rn | cut -f2-
+    fi
+}
+
+_cd_get_scored_dirs() {
+    local dir
+    local -a roots stale
+    # Include unavailable entries so they can be removed from zoxide itself.
+    for dir in "${(@f)$(zoxide query -la 2>/dev/null)}"; do
+        [[ $dir == /* ]] || continue
+        if [[ -d $dir ]]; then
+            roots+=("$dir")
+        elif _cd_is_stale "$dir"; then
+            stale+=("$dir")
+        fi
+    done
+    (( $#stale )) && zoxide remove -- "${stale[@]}" 2>/dev/null
+    {
+        _cd_scores list
+        if (( $#roots )); then
+            print -rl -- "${roots[@]}"
+            # Use one fd process for all roots. Strip fd's trailing slash so
+            # the same directory from multiple sources appears only once.
+            fd --max-depth 1 --type d . "${roots[@]}" 2>/dev/null | sed 's:/$::'
+        fi
+    } | awk 'NF && !seen[$0]++'
 }
 
 function cd {
-    # The enhanced picker needs all of these tools. If this is a minimal
-    # Linux/WSL environment, preserve normal `cd` behavior instead.
+    # A chpwd hook may itself call cd. Zsh's local scope covers that call too.
+    (( ${_CD_ACTIVE:-0} )) && return 0
+    local _CD_ACTIVE=1
     if (( ! $+commands[fzf] || ! $+commands[zoxide] || ! $+commands[fd] )); then
         builtin cd "$@"
         return
     fi
 
-    # Re-entrant guard: a chpwd hook triggered by our own builtin cd called us again.
-    # Do NOT call builtin cd here — it would re-fire chpwd and loop.
-    (( _CD_ACTIVE )) && return 0
-
-    _CD_ACTIVE=1
-
-    {
-        # --- Case 1: `cd .` to interactively climb up the directory tree ---
-        if [[ "$1" == "." ]]; then
-            local up_target_dir
-            up_target_dir=$(
-                local current_path="$PWD"
-                local parent_path
-                while [ "$current_path" != "/" ]; do
-                    parent_path=$(dirname "$current_path")
-                    echo "$parent_path"
-                    current_path="$parent_path"
-                done | fzf --height 25% --reverse --header "Jump up to which parent directory?"
-            )
-            [[ -n "$up_target_dir" ]] && builtin cd "$up_target_dir" && _cd_record_selection "$PWD"
-            return
-        fi
-
-        # --- Case 2: `cd -` to show a list of the last 5 chronological directories ---
-        if [[ "$1" == "-" ]]; then
-            local recent_target_dir
-            recent_target_dir=$(
-                dirs -pl | tail -n +2 | head -n 5 | fzf --height 25% --reverse --header "Recent Directories (Chronological)"
-            )
-            [[ -n "$recent_target_dir" ]] && builtin cd "$recent_target_dir" && _cd_record_selection "$PWD"
-            return
-        fi
-
-        # --- Case 3: Standard cd behavior for any existing directory ---
-        if [ -d "$1" ]; then
-            builtin cd "$1"
-            _cd_record_selection "$PWD"
-            return
-        fi
-
-        # --- Case 4: The main interactive fzf menu with scoring ---
-        # No --no-sort: with it, fzf only filters and keeps our frecency
-        # order, so a scattered fuzzy hit that ranks high by frequency (e.g.
-        # "BlockForgeMD" loosely matching "core") wins over an exact/tight
-        # match ("CORE") lower in that order. Without --no-sort, frecency
-        # order is still what you see with an empty query, but the moment
-        # you actually type something fzf's own match-quality scoring takes
-        # over and puts the tightest match first — which is what we want.
-        #
-        # --tiebreak=index: fzf's own default tiebreak is "length" (among
-        # equally-good matches, prefer the shorter string) — so querying
-        # "workstation" would pick /home/rtm/git/workstation over the longer
-        # but far more frecently-used /home/rtm/GIT-REPOS/workstation.
-        # "index" breaks ties by original input position instead, which is
-        # our frecency order, so the dir you actually use wins the tie.
-        local target_dir
-        target_dir=$(
+    local target dir
+    local -a choices
+    if (( $# == 1 )) && [[ $1 == . ]]; then
+        dir=$PWD
+        while [[ $dir != / ]]; do
+            dir=${dir:h}
+            choices+=("$dir")
+        done
+        (( $#choices )) || return 0
+        target=$(print -rl -- "${choices[@]}" | fzf --height 25% --reverse --header "Jump up to which parent directory?") || return 1
+    elif (( $# == 1 )) && [[ $1 == - ]]; then
+        for dir in "${dirstack[@]}"; do
+            [[ -d $dir ]] && choices+=("$dir")
+            (( $#choices == 5 )) && break
+        done
+        (( $#choices )) || return 1
+        target=$(print -rl -- "${choices[@]}" | fzf --height 25% --reverse --header "Recent Directories (Chronological)") || return 1
+    elif (( $# > 1 )) || [[ -d ${1-} || ${1-} == -* || ${1-} == +<-> ]]; then
+        # Preserve options, directory stack indexes and 'cd old new'.
+        builtin cd "$@" || return $?
+        _cd_scores add "$PWD" || true
+        return 0
+    else
+        # Let fzf rank typed matches, using frequency to break ties.
+        target=$(
             _cd_get_scored_dirs | fzf --height 50% --reverse --tiebreak=index \
-                --query="$@" \
+                --query="${1-}" \
                 --header "SMART LIST (Ctrl+F for deep search) | Scored by frequency" \
-                --preview 'lsd -a --tree --depth=1 {} 2>/dev/null || exa -a --tree --level=2 {} 2>/dev/null || ls -la {} 2>/dev/null' \
-                --bind "ctrl-f:reload(fd --type d --hidden . \"$HOME\" --exclude /home/rtm/Data 2>/dev/null)+change-header(FULL FILESYSTEM SEARCH)"
-        )
-        [[ -n "$target_dir" ]] && builtin cd "$target_dir" && _cd_record_selection "$PWD"
-    } always {
-        _CD_ACTIVE=0
-    }
+                --preview 'lsd -a --tree --depth=1 -- {} 2>/dev/null || exa -a --tree --level=2 -- {} 2>/dev/null || ls -la -- {} 2>/dev/null' \
+                --bind 'ctrl-f:reload(cd "$HOME" && fd --type d --hidden --absolute-path --exclude /Data 2>/dev/null)+change-header(HOME SEARCH)'
+        ) || return 1
+    fi
+
+    [[ -n $target ]] || return 1
+    # The directory may have disappeared while the picker was open.
+    if [[ ! -d $target ]]; then
+        target=${target%/}
+        if _cd_is_stale "$target"; then
+            _cd_scores forget "$target"
+            zoxide remove -- "$target" 2>/dev/null
+        fi
+        print -ru2 -- "cd: directory no longer available: $target"
+        return 1
+    fi
+    builtin cd -- "$target" || return $?
+    _cd_scores add "$PWD" || true
 }
 
-# Function to safely clean the zoxide database with confirmation.
-# This version uses the most robust, basic form of `read` to avoid shell issues.
+# Let zoxide resolve its own database location (including _ZO_DATA_DIR).
 zoxide_cd_clean() {
-    local zoxide_db_path="$HOME/.local/share/zoxide/db.zo"
-
-    # First, check if there is even a database to delete.
-    if [[ ! -f "$zoxide_db_path" ]]; then
-        echo "Zoxide database already clean (file not found)."
-        return
-    fi
-
-    # Ask for user confirmation using the most compatible method.
-    # 1. Print the prompt without a newline using 'echo -n'.
-    echo -n "Are you sure you want to permanently delete the zoxide database? [y/N] "
-    # 2. Read the user's input into the REPLY variable.
-    read REPLY
-
-    # Check the user's reply.
-    if [[ "$REPLY" =~ ^[Yy]$ ]]; then
-        # If 'y' or 'Y' was pressed, remove the file.
-        rm "$zoxide_db_path"
-        echo "✅ Zoxide database has been reset. It will be rebuilt as you navigate."
-    else
-        # If any other key was pressed (including just Enter), abort.
-        echo "🚫 Clean operation aborted."
-    fi
+    local entries reply
+    entries=$(zoxide query -la) || return 1
+    [[ -n $entries ]] || { print "Zoxide database already empty."; return 0; }
+    read -r "reply?Permanently remove all zoxide entries? [y/N] " || return 1
+    [[ $reply == [Yy] ]] || return 0
+    zoxide remove -- "${(@f)entries}" || return 1
+    print "Zoxide database cleared."
 }
 
 # WireGuard connect/disconnect helper
 vpn() {
+  case "$1" in
+    s) sudo wg show; return ;;
+    c|d) ;;
+    *) print -u2 "Usage: vpn c|d|s [config_name_without_.conf]"; return 2 ;;
+  esac
   local confpath confname
 
   # Optional second arg lets you choose a config by name, e.g. `vpn c mainframe28`
@@ -713,13 +696,6 @@ vpn() {
     d)
       echo "Disconnecting from $confname..."
       sudo wg-quick down "$confname"
-      ;;
-    s)
-      # status helper
-      sudo wg show
-      ;;
-    *)
-      echo "Usage: vpn c|d|s [config_name_without_.conf]"
       ;;
   esac
 }
@@ -746,17 +722,17 @@ mango-reload() {
 }
 
 # Generate a random number
-# Usage: genum [max] OR genum [min] [max]
+# Usage: random_number [max] OR random_number min max
 random_number() {
-# Pull a 4-byte (32-bit) unsigned integer from /dev/urandom
-  # This gives us a range up to 4,294,967,295
-  local seed=$(od -An -N4 -tu4 < /dev/urandom | tr -d ' ')
-  
-  if [ $# -eq 0 ]; then
-    echo $(( seed % 100 + 1 ))
-  elif [ $# -eq 1 ]; then
-    echo $(( seed % $1 + 1 ))
-  else
-    echo $(( seed % ($2 - $1 + 1) + $1 ))
+  local min=1 max=${1:-100} seed
+  if (( $# == 2 )); then
+    min=$1
+    max=$2
   fi
+  if (( $# > 2 )) || [[ $min != (|-)<-> || $max != (|-)<-> ]] || (( max < min )); then
+    print -u2 -- "Usage: random_number [max] or random_number min max"
+    return 2
+  fi
+  seed=$(od -An -N4 -tu4 < /dev/urandom) || return 1
+  print -- $(( seed % (max - min + 1) + min ))
 }

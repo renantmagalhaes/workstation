@@ -1,0 +1,5 @@
+# openSUSE and Debian can run compinit in /etc/zshrc. Let Oh My Zsh run it
+# once, after the plugin directories have been added to fpath.
+if [[ -o interactive && -r $HOME/.oh-my-zsh/oh-my-zsh.sh && -r $HOME/.zsh/main.zsh ]]; then
+  skip_global_compinit=1
+fi
