@@ -28,9 +28,11 @@ blocks:
       - type: text
         style: plain
         foreground: p:connector
-        template: '┌ {{ if .Root }}<p:rose><b>root</b></> {{ end }}{{ if .Env.SSH_CONNECTION }}<p:amber>{{ .UserName }}@{{ .HostName }}</> {{ end }}'
+        template: "┌ {{ if .Root }}<p:rose><b>root</b></> {{ end }}{{ if .Env.SSH_CONNECTION }}<p:amber>{{ .UserName }}@{{ .HostName }}</> {{ end }}"
 
-      # Keep the last two directories on long paths. In split panes, keep just the leaf.
+      # Keep the last two directories on long paths; in split panes keep just
+      # the leaf. Trunking only starts past 8 folder levels, and the elided part
+      # is shown as one ../ per parent level (e.g. ../../../dotfiles/folder).
       - type: text
         style: plain
         foreground: p:accent
@@ -40,7 +42,7 @@ blocks:
         min_width: 80
         foreground: p:muted
         template: >-
-          {{ if and (ne .PWD "~") (ne .PWD "/") }}{{ $parent := dir .PWD }}{{ if eq $parent "/" }}/{{ else if gt (len $parent) 26 }}…/{{ base $parent }}/{{ else }}{{ $parent }}/{{ end }}{{ end }}
+          {{ if and (ne .PWD "~") (ne .PWD "/") }}{{ $parent := dir .PWD }}{{ $depth := sub (len (splitList "/" .PWD)) 1 }}{{ if eq $parent "/" }}/{{ else if gt $depth 8 }}{{ repeat (sub $depth 1) "../" }}{{ base $parent }}/{{ else }}{{ $parent }}/{{ end }}{{ end }}
       - type: path
         style: plain
         foreground: p:folder
@@ -53,8 +55,8 @@ blocks:
       - type: git
         min_width: 60
         style: diamond
-        leading_diamond: '  '
-        trailing_diamond: ''
+        leading_diamond: "  "
+        trailing_diamond: ""
         foreground: p:violet
         background: p:surface
         template: |-
@@ -75,7 +77,7 @@ blocks:
           {{- end }}
           {{- if gt .StashCount 0 }} <p:muted>  {{ .StashCount }}</>{{ end }}
         options:
-          branch_icon: ' '
+          branch_icon: " "
           branch_max_length: 18
           fetch_status: true
           fetch_stash_count: true
@@ -87,18 +89,18 @@ blocks:
       - type: aws
         style: plain
         foreground: p:amber
-        template: '  {{ .Profile }}{{ if .Region }} · {{ .Region }}{{ end }}  '
+        template: "  {{ .Profile }}{{ if .Region }} · {{ .Region }}{{ end }}  "
       - type: kubectl
         style: plain
         foreground: p:iris
-        template: '󱃾  {{ .Context }}{{ if .Namespace }}/{{ .Namespace }}{{ end }}  '
+        template: "󱃾  {{ .Context }}{{ if .Namespace }}/{{ .Namespace }}{{ end }}  "
         options:
           parse_kubeconfig: true
           display_error: false
       - type: terraform
         style: plain
         foreground: p:violet
-        template: '󱁢  {{ .WorkspaceName }}  '
+        template: "󱁢  {{ .WorkspaceName }}  "
         options:
           fetch_version: false
 
@@ -106,7 +108,7 @@ blocks:
       - type: text
         style: plain
         foreground: p:accent
-        template: '{{ if .Env.VIRTUAL_ENV }}  {{ base .Env.VIRTUAL_ENV }}  {{ else if .Env.CONDA_DEFAULT_ENV }}  {{ .Env.CONDA_DEFAULT_ENV }}  {{ end }}'
+        template: "{{ if .Env.VIRTUAL_ENV }}  {{ base .Env.VIRTUAL_ENV }}  {{ else if .Env.CONDA_DEFAULT_ENV }}  {{ .Env.CONDA_DEFAULT_ENV }}  {{ end }}"
       - type: node
         style: plain
         min_width: 80
@@ -114,28 +116,28 @@ blocks:
           strategy: folder
           duration: 30s
         foreground: p:accent
-        template: '{{ if .Full }}  {{ .Full }}  {{ end }}'
+        template: "{{ if .Full }}  {{ .Full }}  {{ end }}"
         options:
           display_mode: files
           fetch_version: true
       - type: text
         style: plain
         foreground: p:violet
-        template: '{{ if gt .Jobs 0 }}  {{ .Jobs }}  {{ end }}'
+        template: "{{ if gt .Jobs 0 }}  {{ .Jobs }}  {{ end }}"
       - type: executiontime
         style: plain
         foreground: p:muted
-        template: '󱎫  {{ .FormattedMs }} '
+        template: "󱎫  {{ .FormattedMs }} "
         options:
           threshold: 2000
           style: austin
       - type: status
         style: diamond
-        leading_diamond: ' '
-        trailing_diamond: ''
+        leading_diamond: " "
+        trailing_diamond: ""
         foreground: p:rose
         background: p:surface
-        template: '{{ if .Error }}× {{ .Code }}{{ end }}'
+        template: "{{ if .Error }}× {{ .Code }}{{ end }}"
 
   # Keep the input position fixed, even after a failed command.
   - type: prompt
@@ -145,19 +147,19 @@ blocks:
       - type: text
         style: plain
         foreground: p:connector
-        template: '└ '
+        template: "└ "
       - type: status
         style: plain
         foreground: p:accent
         foreground_templates:
-          - '{{ if .Error }}p:rose{{ end }}'
-        template: ' '
+          - "{{ if .Error }}p:rose{{ end }}"
+        template: " "
         options:
           always_enabled: true
 
 transient_prompt:
   foreground: p:rail
-  template: ' '
+  template: " "
 secondary_prompt:
   foreground: p:muted
-  template: '  · '
+  template: "  · "
