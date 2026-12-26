@@ -127,8 +127,15 @@ blocks:
         options:
           threshold: 2000
           style: austin
+      - type: status
+        style: diamond
+        leading_diamond: ' '
+        trailing_diamond: ''
+        foreground: p:rose
+        background: p:surface
+        template: '{{ if .Error }}× {{ .Code }}{{ end }}'
 
-  # Keep the error code beside the cursor even when the right block cannot fit.
+  # Keep the input position fixed, even after a failed command.
   - type: prompt
     alignment: left
     newline: true
@@ -142,7 +149,7 @@ blocks:
         foreground: p:lime
         foreground_templates:
           - '{{ if .Error }}p:rose{{ end }}'
-        template: '{{ if .Error }}{{ .Code }} {{ end }} '
+        template: ' '
         options:
           always_enabled: true
 

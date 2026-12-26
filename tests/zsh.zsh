@@ -113,10 +113,11 @@ if (( $+commands[oh-my-posh] )); then
       oh-my-posh print primary --plain --shell zsh --config "$root/omp/eldritch.yaml" "$@"
     }
     wide=$(render_prompt --terminal-width 120 --status 127 --execution-time 3456)
-    [[ $wide == *' '* && $wide == *'3.456s'* && $wide == *'127  '* ]] || fail "Git, duration or error prompt"
+    [[ $wide == *' '*'3.456s'*$'× 127\n└  ' ]] || fail "Git, duration or exit code pill"
     [[ $wide == *'✓ +1'* && $wide == *'?'<->* && $wide == *'~1'* ]] || fail "staged, untracked and modified Git counters"
     narrow=$(render_prompt --terminal-width 40 --status 0)
-    [[ $narrow != *' '* && $narrow == *'└  '* ]] || fail "compact prompt"
+    [[ $narrow != *' '* && $narrow != *'× '* && $narrow == *'└  '* ]] || fail "compact prompt after success"
+    [[ $(render_prompt --terminal-width 40 --status 1) == *$'× 1\n└  ' ]] || fail "compact exit code pill"
     print 'Oh My Posh checks passed'
   )
 fi
