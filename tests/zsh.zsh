@@ -140,6 +140,16 @@ if (( $+commands[oh-my-posh] )); then
     narrow=$(render_prompt --terminal-width 40 --status 0)
     [[ $narrow != *' '* && $narrow != *'× '* && $narrow == *'└  '* ]] || fail "compact prompt after success"
     [[ $(render_prompt --terminal-width 40 --status 1) == *$'× 1\n└  ' ]] || fail "compact exit code pill"
+    # Render both palettes from outside the config directory to exercise inheritance.
+    unset NO_COLOR
+    builtin cd "$first/child"
+    check_palette() {
+      local prompt_text
+      prompt_text=$(oh-my-posh print primary --shell universal --config "$root/omp/$1.yaml" --terminal-width 40 --status 0)
+      [[ $prompt_text == *"${4}m┌ "*"${2}m "*"${3}mchild"*"${4}m└ "*"${2}m "* ]] || fail "$1 prompt colors"
+    }
+    check_palette eldritch '181;153;255' '226;228;243' '181;153;255'
+    check_palette soft-sage '137;187;167' '174;216;193' '187;137;157'
     print 'Oh My Posh checks passed'
   )
 fi

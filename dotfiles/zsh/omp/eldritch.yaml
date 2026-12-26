@@ -1,13 +1,15 @@
 # yaml-language-server: $schema=https://raw.githubusercontent.com/JanDeDobbeleer/oh-my-posh/main/themes/schema.json
-# Lime & Iris on Eldritch Dark, with separate colors for Git state.
+# Pearl & Iris on Eldritch Dark, with separate colors for Git state.
 version: 3
 upgrade:
   auto: false
   notice: false
 
 palette:
-  lime: "#D5FF57"
+  accent: "#B599FF"
+  folder: "#E2E4F3"
   connector: "#B599FF"
+  iris: "#B599FF"
   rail: "#878399"
   muted: "#A6A5BC"
   violet: "#CBB9FF"
@@ -31,7 +33,7 @@ blocks:
       # Keep the last two directories on long paths. In split panes, keep just the leaf.
       - type: text
         style: plain
-        foreground: p:lime
+        foreground: p:accent
         template: '{{ if eq .PWD "~" }}  {{ else }}  {{ end }}'
       - type: text
         style: plain
@@ -41,7 +43,7 @@ blocks:
           {{ if and (ne .PWD "~") (ne .PWD "/") }}{{ $parent := dir .PWD }}{{ if eq $parent "/" }}/{{ else if gt (len $parent) 26 }}…/{{ base $parent }}/{{ else }}{{ $parent }}/{{ end }}{{ end }}
       - type: path
         style: plain
-        foreground: p:lime
+        foreground: p:folder
         template: '<b>{{ if eq .PWD "~" }}~{{ else }}{{ .Folder }}{{ end }}</b>{{ if not .Writable }} <p:rose></>{{ end }}'
         options:
           style: folder
@@ -88,7 +90,7 @@ blocks:
         template: '  {{ .Profile }}{{ if .Region }} · {{ .Region }}{{ end }}  '
       - type: kubectl
         style: plain
-        foreground: p:connector
+        foreground: p:iris
         template: '󱃾  {{ .Context }}{{ if .Namespace }}/{{ .Namespace }}{{ end }}  '
         options:
           parse_kubeconfig: true
@@ -103,7 +105,7 @@ blocks:
       # Active environments only. Reading these variables needs no Python process.
       - type: text
         style: plain
-        foreground: p:lime
+        foreground: p:accent
         template: '{{ if .Env.VIRTUAL_ENV }}  {{ base .Env.VIRTUAL_ENV }}  {{ else if .Env.CONDA_DEFAULT_ENV }}  {{ .Env.CONDA_DEFAULT_ENV }}  {{ end }}'
       - type: node
         style: plain
@@ -111,7 +113,7 @@ blocks:
         cache:
           strategy: folder
           duration: 30s
-        foreground: p:lime
+        foreground: p:accent
         template: '{{ if .Full }}  {{ .Full }}  {{ end }}'
         options:
           display_mode: files
@@ -146,7 +148,7 @@ blocks:
         template: '└ '
       - type: status
         style: plain
-        foreground: p:lime
+        foreground: p:accent
         foreground_templates:
           - '{{ if .Error }}p:rose{{ end }}'
         template: ' '

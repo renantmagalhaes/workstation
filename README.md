@@ -76,7 +76,12 @@ The optional `~/.zshenv` link skips the distribution's early `compinit` in inter
 completion styles and aliases. The prompt and zoxide are ready before the first command.
 Autosuggestions and syntax highlighting load when the line editor is idle.
 
-The default Oh My Posh theme, `eldritch.yaml`, matches Kitty's Eldritch Dark palette.
+The default Oh My Posh theme is Pearl & Iris (`eldritch.yaml`) on Kitty's Eldritch Dark palette.
+Run `WORKSTATION_OMP_THEME=soft-sage.yaml zsh` to try Soft Sage with a matching Kitty cursor.
+Run `exit` to return to the previous shell. To keep Soft Sage, set
+`export WORKSTATION_OMP_THEME=soft-sage.yaml` in your shell environment before Zsh starts.
+
+Both palettes share the same layout and Git status colors.
 Below 80 columns it hides the parent path and Node version. Below 60 it also hides Git.
 Git state is live. Node versions are cached by folder for 30 seconds. Set
 `WORKSTATION_OMP_THEME` to a filename in `~/.config/omp` to switch themes.
