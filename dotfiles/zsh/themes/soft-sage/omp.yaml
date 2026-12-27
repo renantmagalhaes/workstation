@@ -1,6 +1,6 @@
 # The pastel orange is the HSL complement of the sage accent.
 version: 3
-extends: eldritch.yaml
+extends: ../eldritch/omp.yaml
 palette:
   accent: "#89BBA7"
   folder: "#AED8C1"

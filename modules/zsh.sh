@@ -1,5 +1,5 @@
 #!/bin/bash
-# Oh My Zsh + Oh My Posh + plugins, and links for zsh/omp/lsd configs.
+# Oh My Zsh, Oh My Posh, plugins and theme links.
 set -e
 source "$(dirname "${BASH_SOURCE[0]}")/../lib/common.sh"
 
@@ -22,9 +22,9 @@ if [ ! -e "$HOME/.zshenv" ] && [ ! -L "$HOME/.zshenv" ]; then
 	ln -s "$DOTFILES_DIR/zsh/zshenv" "$HOME/.zshenv"
 fi
 link_config "$DOTFILES_DIR/zsh/zsh-files" "$HOME/.zsh"
-link_config "$DOTFILES_DIR/zsh/omp" "$HOME/.config/omp"
+link_config "$DOTFILES_DIR/zsh/themes/zzz-extras" "$HOME/.config/omp"
 mkdir -p "$HOME/.config/lsd"
-ln -sfn "$DOTFILES_DIR/zsh/lsd-config.yaml" "$HOME/.config/lsd/config.yaml"
+ln -sfn "$DOTFILES_DIR/zsh/themes/layouts/full.yaml" "$HOME/.config/lsd/config.yaml"
 ln -sfn "$DOTFILES_DIR/zsh/colors.yaml" "$HOME/.config/lsd/colors.yaml"
 
 ZSH_CUSTOM="${ZSH_CUSTOM:-$HOME/.oh-my-zsh/custom}"

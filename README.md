@@ -88,49 +88,21 @@ accent, folder, branch, staged changes, modified files and errors, in that order
 Jump directly to a palette with `zsh-themes tokyo-night-storm` or
 `./dotfiles/zsh/theme-preview dracula`.
 
-The palettes below share Eldritch's two-line layout and pair the prompt with
-lsd filenames, metadata, completion colors and the Kitty cursor. They target Kitty's
-Eldritch Dark background, with some shades adjusted for contrast. New shells use
-Dracula (`dracula.yaml`) with the `full` listing by default. The gallery also
-includes the original Pearl & Iris (`eldritch.yaml`) and Soft Sage (`soft-sage.yaml`).
+[Browse the palettes and shared lsd layouts](dotfiles/zsh/themes/README.md).
+Each gallery theme has its own directory under `dotfiles/zsh/themes/`.
+New shells use Dracula with the `full` listing. To try another combination, run
+`WORKSTATION_OMP_THEME=lagoon WORKSTATION_LSD_STYLE=compact zsh`.
+Both `lagoon` and `lagoon.yaml` select the same theme. To keep it, change the defaults
+in [zshrc](dotfiles/zsh/zshrc) or export both variables before Zsh loads `~/.zshrc`.
 
-| Palette | Colors | Suggested lsd style |
-| --- | --- | --- |
-| `synthwave-84.yaml` · [SynthWave ’84](https://github.com/robb0wen/synthwave-vscode) | Neon pink, electric cyan and mint | `git` |
-| `night-owl.yaml` · [Night Owl](https://github.com/sdras/night-owl-vscode-theme) | Lavender, seafoam and apricot | `full` |
-| `one-dark.yaml` · [One Dark](https://github.com/navarasu/onedark.nvim/blob/master/lua/onedark/palette.lua) | Sky blue, violet and sage | `compact` |
-| `everforest.yaml` · [Everforest](https://github.com/sainnhe/everforest/blob/master/autoload/everforest.vim) | Moss, muted teal and sand | `full` |
-| `ayu-mirage.yaml` · [Ayu Mirage](https://github.com/Shatur/neovim-ayu/blob/master/lua/ayu/colors.lua) | Amber, lilac and turquoise | `compact` |
-| `github-dark.yaml` · [GitHub Dark](https://github.com/github/github-vscode-theme) | Blue, silver and coral | `git` |
-| `solarized-dark.yaml` · [Solarized Dark](https://ethanschoonover.com/solarized/) | Teal, blue and ochre | `clean` |
-| `material-palenight.yaml` · [Material Palenight](https://material-theme.com/docs/reference/color-palette/) | Orchid, periwinkle and ice blue | `full` |
-| `cobalt2.yaml` · [Cobalt2](https://github.com/wesbos/cobalt2-vscode) | Gold, pink and aqua | `git` |
-| `cyberdream.yaml` · [Cyberdream](dotfiles/kitty/themes/cyberdream.conf) | Bright cyan, green and lemon | `clean` |
-| `catppuccin-mocha.yaml` · [Catppuccin Mocha](dotfiles/kitty/themes/catppuccin-mocha.conf) | Mauve, lavender and pastel pink | `full` |
-| `dracula.yaml` · [Dracula](dotfiles/kitty/themes/Dracula.conf) | Purple, hot pink and neon green | `git` |
-| `tokyo-night-storm.yaml` · [Tokyo Night Storm](https://github.com/folke/tokyonight.nvim/blob/main/extras/lua/tokyonight_storm.lua) | Electric blue, cyan and violet | `full` |
-| `rose-pine.yaml` · [Rosé Pine](https://rosepinetheme.com/palette/) | Dusty rose, iris and gold | `compact` |
-| `gruvbox-dark.yaml` · [Gruvbox Dark](https://github.com/ellisonleao/gruvbox.nvim/blob/main/lua/gruvbox.lua) | Honey, burnt orange and olive | `git` |
-| `nord.yaml` · [Nord](https://github.com/nordtheme/nord/blob/develop/src/nord.css) | Frost blue and cool gray | `clean` |
-| `monokai-pro.yaml` · [Monokai Pro](dotfiles/kitty/themes/Monokai_Pro.conf) | Lemon, coral and lime | `full` |
-| `kanagawa-wave.yaml` · [Kanagawa Wave](https://github.com/rebelot/kanagawa.nvim/blob/master/lua/kanagawa/colors.lua) | Ink blue, muted gold and parchment | `compact` |
-| `lagoon.yaml` | Turquoise and sky blue | `compact` |
-| `apricot.yaml` | Peach and lilac | `full` |
-| `glacier.yaml` | Ice blue and slate | `clean` |
-| `matcha.yaml` | Leaf green and honey | `git` |
-| `orchid.yaml` | Pink and periwinkle | `compact` |
+The gallery themes share Eldritch's two-line layout. Below 80 columns the prompt hides
+the parent path and Node version. Below 60 it also hides Git. Git state is live.
+Node versions are cached by folder for 30 seconds.
 
-`full` shows Git status, permissions, owner, group, size, date and name.
-`compact` shows short sizes and relative dates.
-`git` keeps Git status and permissions with a short timestamp. `clean` hides icons
-and uses ISO dates. To try a combination directly, run
-`WORKSTATION_OMP_THEME=lagoon.yaml WORKSTATION_LSD_STYLE=compact zsh`.
-To keep it, export both variables before Zsh loads `~/.zshrc`.
+The installer links `~/.config/omp` to [standalone prompts](dotfiles/zsh/themes/zzz-extras/).
+For example, run `WORKSTATION_OMP_THEME=oh-my-posh-minimal.yaml zsh`.
 
-Below 80 columns the prompt hides the parent path and Node version. Below 60 it also hides Git.
-Git state is live. Node versions are cached by folder for 30 seconds. Set
-`WORKSTATION_OMP_THEME` to a filename in `~/.config/omp` to switch themes.
-For example, run `WORKSTATION_OMP_THEME=oh-my-posh-minimal.yaml zsh` to open a shell with the previous prompt.
+#### Directory navigation
 
 With fzf, fd and zoxide installed, `cd` opens the directory picker. Use `cd .` for parents,
 `cd -` for recent directories and Ctrl+F in the picker to search under home.

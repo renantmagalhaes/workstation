@@ -5,16 +5,17 @@ _workstation_cursor=
 
 () {
   setopt localoptions extendedglob
-  local root=${${(%):-%x}:A:h:h} theme=${WORKSTATION_OMP_THEME%.yaml}
+  local themes=${${(%):-%x}:A:h:h}/themes
+  local theme="$themes/${WORKSTATION_OMP_THEME%.yaml}"
   local directory='01;38;2;181;153;255'
   local -a rules=(${(s.:.)LS_COLORS})
   case $WORKSTATION_LSD_STYLE in
-    compact|git|clean) _workstation_lsd_config="$root/themes/$WORKSTATION_LSD_STYLE.yaml" ;;
+    compact|git|clean) _workstation_lsd_config="$themes/layouts/$WORKSTATION_LSD_STYLE.yaml" ;;
   esac
 
-  if [[ -r $root/themes/$theme/lsd/colors.yaml && -r $root/omp/$theme.yaml ]]; then
-    _workstation_lsd_home="$root/themes/$theme"
-    : ${_workstation_lsd_config:="$root/lsd-config.yaml"}
+  if [[ -r $theme/lsd/colors.yaml && -r $theme/omp.yaml ]]; then
+    _workstation_lsd_home=$theme
+    : ${_workstation_lsd_config:="$themes/layouts/full.yaml"}
 
     # The palette overrides are flat, quoted hex values. Reuse them for
     # filenames, completion and the Kitty cursor without a YAML dependency.
@@ -26,7 +27,7 @@ _workstation_cursor=
       printf -v rgb '%d;%d;%d' 0x$value[2,3] 0x$value[4,5] 0x$value[6,7]
       color[${key%:}]="38;2;$rgb"
       [[ $key == accent: ]] && _workstation_cursor=$value
-    done < "$root/omp/$theme.yaml"
+    done < "$theme/omp.yaml"
 
     directory="01;$color[accent]"
     rules=("fi=$color[folder]" "ex=$color[mint]" "ln=$color[cyan]"

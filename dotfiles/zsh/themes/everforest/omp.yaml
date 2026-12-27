@@ -1,5 +1,5 @@
 version: 3
-extends: eldritch.yaml
+extends: ../eldritch/omp.yaml
 palette:
   accent: "#A7C080"
   folder: "#D3C6AA"

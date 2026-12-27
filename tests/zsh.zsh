@@ -16,8 +16,9 @@ export HOME="$sandbox/home" _ZO_DATA_DIR="$sandbox/zo" XDG_CONFIG_HOME="$sandbox
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
 unset _ZO_EXCLUDE_DIRS _ZO_RESOLVE_SYMLINKS FZF_DEFAULT_OPTS BAT_PAGER ZDOTDIR ZSH_CUSTOM
 unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE
-unset WORKSTATION_OMP_THEME WORKSTATION_LSD_STYLE
-mkdir -p "$HOME" "$_ZO_DATA_DIR"
+unset WORKSTATION_OMP_THEME WORKSTATION_LSD_STYLE POSH_SESSION_ID POSH_CONFIG
+export XDG_CACHE_HOME="$sandbox/cache"
+mkdir -p "$HOME" "$_ZO_DATA_DIR" "$XDG_CACHE_HOME"
 builtin cd "$HOME"
 source "$root/zsh-files/functions.zsh"
 
@@ -84,10 +85,23 @@ grep -Fxq -- "$HOME:9" "$_CD_SCORE_FILE" || fail "concurrent scores"
 
 # Load the actual startup files twice, without an installed Oh My Zsh.
 ln -s "$root/zsh-files" "$HOME/.zsh"
+ln -s "$root/zshrc" "$HOME/.zshrc"
 alias tailf='tail -f | bat' visearch='nvim'
 unsetopt errexit
-source "$root/zshrc" || fail "startup"
+source "$HOME/.zshrc" || fail "startup"
 [[ $WORKSTATION_OMP_THEME == dracula.yaml && $WORKSTATION_LSD_STYLE == full ]] || fail "default theme and listing"
+if (( $+commands[oh-my-posh] )); then
+  [[ $POSH_CONFIG == "$root/themes/dracula/omp.yaml" ]] || fail "gallery prompt through ~/.zshrc"
+  (
+    # Existing installations may still have the old ~/.config/omp link.
+    WORKSTATION_OMP_THEME=atomic.yml
+    source "$HOME/.zshrc" || fail "standalone startup"
+    [[ $POSH_CONFIG == "$root/themes/zzz-extras/atomic.yml" ]] || fail "standalone prompt by filename"
+    WORKSTATION_OMP_THEME=missing.yaml
+    source "$HOME/.zshrc" || fail "fallback startup"
+    [[ $POSH_CONFIG == "$root/themes/zzz-extras/oh-my-posh-minimal.yaml" ]] || fail "minimal fallback"
+  ) || fail "standalone prompt selection"
+fi
 before_path=$PATH
 before_fpath=$FPATH
 source "$root/zshrc" || fail "reload"
@@ -119,11 +133,14 @@ if (( $+commands[lsd] )); then
 
     # The palette must reach filenames, metadata and completions, without
     # redirecting any other tool's configuration.
-    WORKSTATION_OMP_THEME=lagoon.yaml
+    WORKSTATION_OMP_THEME=lagoon
     WORKSTATION_LSD_STYLE=full
     unsetopt errexit
     source "$root/zshrc" || fail "themed reload"
     setopt errexit
+    if (( $+commands[oh-my-posh] )); then
+      [[ $POSH_CONFIG == "$root/themes/lagoon/omp.yaml" ]] || fail "theme by directory name"
+    fi
     listing=$(lsd -ld --color always "$sandbox/1777")
     [[ $listing == *$'\e[38;2;87;227;204m'* && $listing == *$'\e[38;2;149;199;255m'* ]] || fail "Lagoon directory and owner"
     zstyle -a ':completion:*' list-colors colors
@@ -167,10 +184,8 @@ print 'Zsh checks passed'
 if (( $+commands[oh-my-posh] )); then
   (
     unset POSH_SESSION_ID
-    export XDG_CACHE_HOME="$sandbox/cache"
-    mkdir -p "$XDG_CACHE_HOME"
     render_prompt() {
-      oh-my-posh print primary --plain --shell zsh --config "$root/omp/eldritch.yaml" "$@"
+      oh-my-posh print primary --plain --shell zsh --config "$root/themes/eldritch/omp.yaml" "$@"
     }
     wide=$(render_prompt --terminal-width 120 --status 127 --execution-time 3456)
     [[ $wide == *' '*'3.456s'*$'× 127\n└  ' ]] || fail "Git, duration or exit code pill"
@@ -183,7 +198,7 @@ if (( $+commands[oh-my-posh] )); then
     builtin cd "$first/child"
     check_palette() {
       local prompt_text
-      prompt_text=$(oh-my-posh print primary --shell universal --config "$root/omp/$1.yaml" --terminal-width 40 --status 0)
+      prompt_text=$(oh-my-posh print primary --shell universal --config "$root/themes/$1/omp.yaml" --terminal-width 40 --status 0)
       [[ $prompt_text == *"${4}m┌ "*"${2}m "*"${3}mchild"*"${4}m└ "*"${2}m "* ]] || fail "$1 prompt colors"
     }
     check_palette eldritch '181;153;255' '226;228;243' '181;153;255'
@@ -199,7 +214,7 @@ if (( $+commands[oh-my-posh] )); then
         source "$root/zsh-files/lsd.zsh"
         accent=${${LS_COLORS%%:*}#di=01;}
         [[ ${${swatches#*"$theme"}%%$'\n'*} == *"${accent}m██"* ]] || fail "$theme swatch"
-        prompt_text=$(oh-my-posh print primary --shell universal --config "$root/omp/$theme.yaml" --terminal-width 40)
+        prompt_text=$(oh-my-posh print primary --shell universal --config "$root/themes/$theme/omp.yaml" --terminal-width 40)
         [[ $prompt_text == *"${accent}m "* ]] || fail "$theme directory and prompt accents differ"
       done
       preview=$(zsh-themes tokyo-night-storm.yaml)

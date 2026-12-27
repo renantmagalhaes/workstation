@@ -29,25 +29,28 @@ fi
 [[ -r ~/.zsh/aliases.zsh ]] && source ~/.zsh/aliases.zsh
 
 if (( $+commands[oh-my-posh] )); then
-  # Pick a theme by filename, keeping the previous default as a fallback.
-  omp_config="$HOME/.config/omp/$WORKSTATION_OMP_THEME"
-  [[ -r $omp_config ]] || omp_config="$HOME/.config/omp/oh-my-posh-minimal.yaml"
+  # Resolve gallery names and standalone filenames even before the installer relinks ~/.config/omp.
+  omp_themes="${${(%):-%x}:A:h}/themes"
+  omp_config="$omp_themes/${WORKSTATION_OMP_THEME%.yaml}/omp.yaml"
+  [[ -r $omp_config ]] || omp_config="$omp_themes/zzz-extras/$WORKSTATION_OMP_THEME"
+  [[ -r $omp_config ]] || omp_config="$HOME/.config/omp/$WORKSTATION_OMP_THEME"
+  [[ -r $omp_config ]] || omp_config="$omp_themes/zzz-extras/oh-my-posh-minimal.yaml"
   if [[ -r $omp_config ]]; then
     eval "$(oh-my-posh init zsh --config "$omp_config")"
     # Restore the parent shell's cursor when a nested theme preview exits.
     if [[ -o interactive && -t 1 && -n $KITTY_WINDOW_ID ]]; then
       autoload -Uz add-zsh-hook
       _workstation_omp_cursor() {
-        case $WORKSTATION_OMP_THEME in
-          eldritch.yaml)  print -n -- '\e]12;#B7BEF6\a' ;;
-          soft-sage.yaml) print -n -- '\e]12;#B9DACA\a' ;;
+        case ${WORKSTATION_OMP_THEME%.yaml} in
+          eldritch)  print -n -- '\e]12;#B7BEF6\a' ;;
+          soft-sage) print -n -- '\e]12;#B9DACA\a' ;;
           *) [[ -n $_workstation_cursor ]] && printf '\e]12;%s\a' "$_workstation_cursor" ;;
         esac
       }
       add-zsh-hook precmd _workstation_omp_cursor
     fi
   fi
-  unset omp_config
+  unset omp_config omp_themes
 fi
 # Register chpwd before the first cd, even if ZLE never becomes idle.
 if (( $+commands[zoxide] )); then

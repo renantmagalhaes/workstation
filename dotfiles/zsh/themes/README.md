@@ -1,0 +1,73 @@
+# Zsh themes
+
+Run `zsh-themes --list` to compare swatches or `zsh-themes ayu-mirage` to open a theme.
+Use **← / →** for palettes, **↑ / ↓** for listing layouts and **Enter** for a live shell.
+Run `exit` to return and press **q** to quit.
+
+## Editing a theme
+
+Each directory is named after its theme. For example, [Ayu Mirage](ayu-mirage/)
+keeps its two configurations together.
+
+- [omp.yaml](ayu-mirage/omp.yaml) sets prompt colors. Zsh also uses this palette
+  for filenames, completion lists and the Kitty cursor.
+- [lsd/colors.yaml](ayu-mirage/lsd/colors.yaml) sets the colors of permissions,
+  owners, dates, sizes, tree edges and Git status.
+- [eldritch/omp.yaml](eldritch/omp.yaml) defines the shared prompt layout. Other
+  gallery themes inherit it with `extends: ../eldritch/omp.yaml`.
+- Eldritch and Soft Sage use the original [lsd colors](../colors.yaml) and
+  directory highlighting.
+
+To add a paired theme, copy the entire `ayu-mirage/` directory, rename it and
+edit both YAML files. Keep the palette values as quoted six-digit hex colors.
+The gallery discovers directories containing `omp.yaml` automatically.
+
+## Standalone prompts
+
+[zzz-extras/](zzz-extras/) holds standalone Oh My Posh layouts outside the gallery.
+Select one by filename, for example `WORKSTATION_OMP_THEME=atomic.yml zsh`.
+The installer links `~/.config/omp` here. If a selected theme is missing,
+Zsh uses [the minimal prompt](zzz-extras/oh-my-posh-minimal.yaml).
+
+## Shared lsd layouts
+
+| Layout | Long listing |
+| --- | --- |
+| [full](layouts/full.yaml) | Git status, permissions, owner, group, size, date and name |
+| [compact](layouts/compact.yaml) | Short sizes, relative dates and names |
+| [git](layouts/git.yaml) | Git status, permissions, short sizes, timestamps and names |
+| [clean](layouts/clean.yaml) | ISO dates, short sizes and names without icons |
+
+## Palettes
+
+These palettes target Kitty's Eldritch Dark background. Some shades are adjusted
+for contrast. Each theme name links to its directory and the adjacent link gives
+the palette reference when available.
+
+| Theme | Colors | Suggested lsd style |
+| --- | --- | --- |
+| [`apricot`](apricot/) | Peach and lilac | `full` |
+| [`ayu-mirage`](ayu-mirage/) · [Ayu Mirage](https://github.com/Shatur/neovim-ayu/blob/master/lua/ayu/colors.lua) | Amber, lilac and turquoise | `compact` |
+| [`catppuccin-mocha`](catppuccin-mocha/) · [Catppuccin Mocha](../../kitty/themes/catppuccin-mocha.conf) | Mauve, lavender and pastel pink | `full` |
+| [`cobalt2`](cobalt2/) · [Cobalt2](https://github.com/wesbos/cobalt2-vscode) | Gold, pink and aqua | `git` |
+| [`cyberdream`](cyberdream/) · [Cyberdream](../../kitty/themes/cyberdream.conf) | Bright cyan, green and lemon | `clean` |
+| [`dracula`](dracula/) · [Dracula](../../kitty/themes/Dracula.conf) | Purple, hot pink and neon green | `git` |
+| [`eldritch`](eldritch/) · Pearl & Iris | Pearl and iris | `full` |
+| [`everforest`](everforest/) · [Everforest](https://github.com/sainnhe/everforest/blob/master/autoload/everforest.vim) | Moss, muted teal and sand | `full` |
+| [`github-dark`](github-dark/) · [GitHub Dark](https://github.com/github/github-vscode-theme) | Blue, silver and coral | `git` |
+| [`glacier`](glacier/) | Ice blue and slate | `clean` |
+| [`gruvbox-dark`](gruvbox-dark/) · [Gruvbox Dark](https://github.com/ellisonleao/gruvbox.nvim/blob/main/lua/gruvbox.lua) | Honey, burnt orange and olive | `git` |
+| [`kanagawa-wave`](kanagawa-wave/) · [Kanagawa Wave](https://github.com/rebelot/kanagawa.nvim/blob/master/lua/kanagawa/colors.lua) | Ink blue, muted gold and parchment | `compact` |
+| [`lagoon`](lagoon/) | Turquoise and sky blue | `compact` |
+| [`matcha`](matcha/) | Leaf green and honey | `git` |
+| [`material-palenight`](material-palenight/) · [Material Palenight](https://material-theme.com/docs/reference/color-palette/) | Orchid, periwinkle and ice blue | `full` |
+| [`monokai-pro`](monokai-pro/) · [Monokai Pro](../../kitty/themes/Monokai_Pro.conf) | Lemon, coral and lime | `full` |
+| [`night-owl`](night-owl/) · [Night Owl](https://github.com/sdras/night-owl-vscode-theme) | Lavender, seafoam and apricot | `full` |
+| [`nord`](nord/) · [Nord](https://github.com/nordtheme/nord/blob/develop/src/nord.css) | Frost blue and cool gray | `clean` |
+| [`one-dark`](one-dark/) · [One Dark](https://github.com/navarasu/onedark.nvim/blob/master/lua/onedark/palette.lua) | Sky blue, violet and sage | `compact` |
+| [`orchid`](orchid/) | Pink and periwinkle | `compact` |
+| [`rose-pine`](rose-pine/) · [Rosé Pine](https://rosepinetheme.com/palette/) | Dusty rose, iris and gold | `compact` |
+| [`soft-sage`](soft-sage/) | Sage and terracotta | `full` |
+| [`solarized-dark`](solarized-dark/) · [Solarized Dark](https://ethanschoonover.com/solarized/) | Teal, blue and ochre | `clean` |
+| [`synthwave-84`](synthwave-84/) · [SynthWave ’84](https://github.com/robb0wen/synthwave-vscode) | Neon pink, electric cyan and mint | `git` |
+| [`tokyo-night-storm`](tokyo-night-storm/) · [Tokyo Night Storm](https://github.com/folke/tokyonight.nvim/blob/main/extras/lua/tokyonight_storm.lua) | Electric blue, cyan and violet | `full` |

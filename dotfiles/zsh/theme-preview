@@ -5,19 +5,15 @@ setopt errexit
 zmodload zsh/datetime
 zmodload zsh/terminfo
 root=${0:A:h}
-themes=(
-  synthwave-84 night-owl one-dark everforest ayu-mirage github-dark solarized-dark
-  material-palenight cobalt2 cyberdream
-  catppuccin-mocha dracula tokyo-night-storm rose-pine gruvbox-dark nord monokai-pro kanagawa-wave
-  lagoon apricot glacier matcha orchid eldritch soft-sage
-)
+# Use the parent directory of each prompt as its gallery name.
+themes=("$root"/themes/*/omp.yaml(:h:t))
 styles=(full compact git clean)
 if [[ $1 == --list ]]; then
   # Read the base first so partial overrides like Soft Sage inherit Git colors.
   typeset -A palette
   setopt extendedglob
   for name in $themes; do
-    for file in "$root/omp/eldritch.yaml" "$root/omp/$name.yaml"; do
+    for file in "$root/themes/eldritch/omp.yaml" "$root/themes/$name/omp.yaml"; do
       while read -r key value; do
         value=${(Q)value}
         [[ $value == \#([[:xdigit:]])(#c6) ]] && palette[${key%:}]=$value
@@ -63,7 +59,7 @@ trap 'exit 143' TERM HUP
   cd "$sample"
   mkdir -p .config/lsd studio/src
   ln -s "$root/colors.yaml" .config/lsd/colors.yaml
-  ln -s "$root/lsd-config.yaml" .config/lsd/config.yaml
+  ln -s "$root/themes/layouts/full.yaml" .config/lsd/config.yaml
   cd studio
   print '# Studio' > README.md
   print '#!/bin/sh' > build.sh
@@ -91,7 +87,7 @@ render() (
   WORKSTATION_LSD_STYLE=$styles[style]
   source "$root/zsh-files/lsd.zsh"
   local -a prompt_cmd=(oh-my-posh print primary --shell universal
-                       --config "$root/omp/$WORKSTATION_OMP_THEME"
+                       --config "$root/themes/$themes[page]/omp.yaml"
                        --terminal-width $(( COLUMNS > 0 ? COLUMNS : 90 )))
   local icons=always
   [[ $styles[style] == clean ]] && icons=never
