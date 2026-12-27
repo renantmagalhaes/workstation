@@ -1,0 +1,165 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/JanDeDobbeleer/oh-my-posh/main/themes/schema.json
+# Pearl & Iris on Eldritch Dark, with separate colors for Git state.
+version: 3
+upgrade:
+  auto: false
+  notice: false
+
+palette:
+  accent: "#B599FF"
+  folder: "#E2E4F3"
+  connector: "#dcf80c"
+  iris: "#B599FF"
+  rail: "#878399"
+  muted: "#A6A5BC"
+  violet: "#CBB9FF"
+  surface: "#2C2943"
+  mint: "#76E5B1"
+  amber: "#FFC47C"
+  rose: "#FF828E"
+  blue: "#A3C5FF"
+  cyan: "#79DFEF"
+  pink: "#F5A3D2"
+
+blocks:
+  - type: prompt
+    alignment: left
+    segments:
+      - type: text
+        style: plain
+        foreground: p:connector
+        template: "┌ {{ if .Root }}<p:rose><b>root</b></> {{ end }}{{ if .Env.SSH_CONNECTION }}<p:amber>{{ .UserName }}@{{ .HostName }}</> {{ end }}"
+
+      # Keep the last two directories on long paths; in split panes keep just
+      # the leaf. Trunking only starts past 8 folder levels, and the elided part
+      # is shown as one ../ per parent level (e.g. ../../../dotfiles/folder).
+      - type: text
+        style: plain
+        foreground: p:accent
+        template: '{{ if eq .PWD "~" }}  {{ else }}  {{ end }}'
+      - type: text
+        style: plain
+        min_width: 80
+        foreground: p:muted
+        template: >-
+          {{ if and (ne .PWD "~") (ne .PWD "/") }}{{ $parent := dir .PWD }}{{ $depth := sub (len (splitList "/" .PWD)) 1 }}{{ if eq $parent "/" }}/{{ else if gt $depth 8 }}{{ repeat (sub $depth 1) "../" }}{{ base $parent }}/{{ else }}{{ $parent }}/{{ end }}{{ end }}
+      - type: path
+        style: plain
+        foreground: p:folder
+        template: '<b>{{ if eq .PWD "~" }}~{{ else }}{{ .Folder }}{{ end }}</b>{{ if not .Writable }} <p:rose></>{{ end }}'
+        options:
+          style: folder
+
+      # Conflicts appear in both Git summaries. Show them once, outside the
+      # staged and working groups, so they never get a green check mark.
+      - type: git
+        min_width: 60
+        style: diamond
+        leading_diamond: "  "
+        trailing_diamond: ""
+        foreground: p:violet
+        background: p:surface
+        template: |-
+          {{- $staged := regexReplaceAll "x[0-9]+" .Staging.String "" | trim -}}
+          {{- $working := regexReplaceAll "x[0-9]+" .Working.String "" | trim -}}
+          {{- $conflicts := max .Working.Unmerged .Staging.Unmerged -}}
+          {{ .HEAD }}
+          {{- if gt .Ahead 0 }} <p:cyan>↑{{ .Ahead }}</>{{ end }}
+          {{- if gt .Behind 0 }} <p:pink>↓{{ .Behind }}</>{{ end }}
+          {{- if $conflicts }} <p:rose><b>!{{ $conflicts }}</b></>{{ end }}
+          {{- if $staged }} <p:mint>✓ {{ $staged }}</>{{ end }}
+          {{- if $working }} <p:amber> </>
+            {{- range (splitList " " $working) }}
+              {{- if hasPrefix "?" . }} <p:blue>{{ . }}</>
+              {{- else if hasPrefix "-" . }} <p:rose>{{ . }}</>
+              {{- else }} <p:amber>{{ . }}</>{{ end }}
+            {{- end }}
+          {{- end }}
+          {{- if gt .StashCount 0 }} <p:muted>  {{ .StashCount }}</>{{ end }}
+        options:
+          branch_icon: " "
+          branch_max_length: 18
+          fetch_status: true
+          fetch_stash_count: true
+
+  - type: prompt
+    alignment: right
+    overflow: hide
+    segments:
+      - type: aws
+        style: plain
+        foreground: p:amber
+        template: "  {{ .Profile }}{{ if .Region }} · {{ .Region }}{{ end }}  "
+      - type: kubectl
+        style: plain
+        foreground: p:iris
+        template: "󱃾  {{ .Context }}{{ if .Namespace }}/{{ .Namespace }}{{ end }}  "
+        options:
+          parse_kubeconfig: true
+          display_error: false
+      - type: terraform
+        style: plain
+        foreground: p:violet
+        template: "󱁢  {{ .WorkspaceName }}  "
+        options:
+          fetch_version: false
+
+      # Active environments only. Reading these variables needs no Python process.
+      - type: text
+        style: plain
+        foreground: p:accent
+        template: "{{ if .Env.VIRTUAL_ENV }}  {{ base .Env.VIRTUAL_ENV }}  {{ else if .Env.CONDA_DEFAULT_ENV }}  {{ .Env.CONDA_DEFAULT_ENV }}  {{ end }}"
+      - type: node
+        style: plain
+        min_width: 80
+        cache:
+          strategy: folder
+          duration: 30s
+        foreground: p:accent
+        template: "{{ if .Full }}  {{ .Full }}  {{ end }}"
+        options:
+          display_mode: files
+          fetch_version: true
+      - type: text
+        style: plain
+        foreground: p:violet
+        template: "{{ if gt .Jobs 0 }}  {{ .Jobs }}  {{ end }}"
+      - type: executiontime
+        style: plain
+        foreground: p:muted
+        template: "󱎫  {{ .FormattedMs }} "
+        options:
+          threshold: 2000
+          style: austin
+      - type: status
+        style: diamond
+        leading_diamond: " "
+        trailing_diamond: ""
+        foreground: p:rose
+        background: p:surface
+        template: "{{ if .Error }}× {{ .Code }}{{ end }}"
+
+  # Keep the input position fixed, even after a failed command.
+  - type: prompt
+    alignment: left
+    newline: true
+    segments:
+      - type: text
+        style: plain
+        foreground: p:connector
+        template: "└ "
+      - type: status
+        style: plain
+        foreground: p:accent
+        foreground_templates:
+          - "{{ if .Error }}p:rose{{ end }}"
+        template: " "
+        options:
+          always_enabled: true
+
+transient_prompt:
+  foreground: p:rail
+  template: " "
+secondary_prompt:
+  foreground: p:muted
+  template: "  · "

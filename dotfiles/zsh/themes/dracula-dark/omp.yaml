@@ -1,0 +1,17 @@
+version: 3
+extends: ../eldritch/omp.yaml
+palette:
+  accent: "#BD93F9"
+  folder: "#F8F8F2"
+  connector: "#A477F5"
+  iris: "#B2D872"
+  rail: "#898BA9"
+  muted: "#B5B6CC"
+  violet: "#D5FF57"
+  surface: "#302642"
+  mint: "#A6F553"
+  amber: "#F5C561"
+  rose: "#FF6961"
+  blue: "#94ACFF"
+  cyan: "#70DCCF"
+  pink: "#A477F5"

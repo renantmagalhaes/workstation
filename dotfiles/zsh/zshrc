@@ -13,7 +13,7 @@ elif (( ! $+functions[compdef] )); then
 fi
 
 # Allow a nested preview shell to select a different palette and listing.
-: ${WORKSTATION_OMP_THEME:=dracula.yaml}
+: ${WORKSTATION_OMP_THEME:=eldritch-lime.yaml}
 : ${WORKSTATION_LSD_STYLE:=full}
 
 # Prevent interactive aliases (including those from a previous source) from
