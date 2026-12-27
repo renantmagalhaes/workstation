@@ -1,0 +1,6 @@
+color:
+  theme: custom
+blocks: [size, date, name]
+size: short
+date: relative
+symlink-arrow: "→"

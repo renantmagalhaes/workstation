@@ -1,0 +1,6 @@
+color:
+  theme: custom
+blocks: [git, permission, size, date, name]
+size: short
+date: "+%m-%d %H:%M"
+symlink-arrow: "→"

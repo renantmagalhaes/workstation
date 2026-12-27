@@ -1,0 +1,34 @@
+user: "#AB9DF2"
+group: "#C1C0C0"
+permission:
+  read: "#C1C0C0"
+  write: "#FC9867"
+  exec: "#A9DC76"
+  exec-sticky: "#FF93AC"
+  no-access: "#938D95"
+date:
+  hour-old: "#FFD866"
+  day-old: "#C1C0C0"
+  older: "#938D95"
+size:
+  none: "#938D95"
+  small: "#C1C0C0"
+  medium: "#FC9867"
+  large: "#FF6188"
+inode:
+  valid: "#C1C0C0"
+  invalid: "#FF6188"
+links:
+  valid: "#78DCE8"
+  invalid: "#FF6188"
+tree-edge: "#938D95"
+git-status:
+  default: "#938D95"
+  unmodified: "#938D95"
+  ignored: "#938D95"
+  new-in-index: "#A9DC76"
+  new-in-workdir: "#78DCE8"
+  modified: "#FC9867"
+  deleted: "#FF6188"
+  renamed: "#78DCE8"
+  conflicted: "#FF6188"

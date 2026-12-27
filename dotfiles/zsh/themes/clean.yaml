@@ -1,0 +1,8 @@
+color:
+  theme: custom
+blocks: [date, size, name]
+icons:
+  when: never
+size: short
+date: "+%Y-%m-%d"
+symlink-arrow: "→"

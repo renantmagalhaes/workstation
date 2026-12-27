@@ -1,3 +1,8 @@
+# Follow the ~/.zsh symlink back to the checkout.
+function zsh-themes() {
+  "${${(%):-%x}:A:h:h}/theme-preview" "$@"
+}
+
 # Colormap
 function colormap() {
   local i

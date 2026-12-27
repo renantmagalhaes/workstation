@@ -21,13 +21,14 @@ def mount_points():
 
 
 # Use lsd's file URLs for exact paths, even in grids, trees and quoted names.
-# Match only the iris directory style, leaving symlinks to mounts alone.
-IRIS = b"\033[38;2;181;153;255m"
+# Match only the active directory style, leaving symlinks to mounts alone.
+directory = re.search(r"(?:^|:)di=01;(38;2;\d+;\d+;\d+)(?:$|:)", os.getenv("LS_COLORS", ""))
+DIR_COLOR = b"\033[" + (directory[1].encode() if directory else b"38;2;181;153;255") + b"m"
 MOUNT_BG = b"\033[48;2;59;48;96m"  # Deep indigo (#3B3060)
 RESET_BG = b"\033[49m"
-DRIVE = "\033[38;2;213;255;87m ".encode() + IRIS
+DRIVE = "\033[38;2;213;255;87m ".encode() + DIR_COLOR
 LINK = re.compile(
-    rb"(?:(?P<dir>" + re.escape(IRIS) + rb"\033\[1m)(?P<icon>[^\033]*))?"
+    rb"(?:(?P<dir>" + re.escape(DIR_COLOR) + rb"\033\[1m)(?P<icon>[^\033]*))?"
     rb"\033\]8;;file://(?P<url>[^\033]*)\033\\(?P<name>[^\033]*)\033\]8;;\033\\"
 )
 

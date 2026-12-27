@@ -12,22 +12,25 @@ elif (( ! $+functions[compdef] )); then
   compinit
 fi
 
-# oh-my-zsh theme
-WORKSTATION_OMP_THEME="soft-sage.yaml"
-
+# Allow a nested preview shell to select a different palette and listing.
+: ${WORKSTATION_OMP_THEME:=dracula.yaml}
+: ${WORKSTATION_LSD_STYLE:=full}
 
 # Prevent interactive aliases (including those from a previous source) from
 # being expanded into function bodies, e.g. mv -iv during cache maintenance.
 () {
   setopt localoptions noaliases
   [[ -r ~/.zsh/functions.zsh ]] && source ~/.zsh/functions.zsh
+  if (( $+commands[lsd] )); then
+    source ~/.zsh/lsd.zsh
+  fi
 }
 [[ -r ~/.zsh/completion.zsh ]] && source ~/.zsh/completion.zsh
 [[ -r ~/.zsh/aliases.zsh ]] && source ~/.zsh/aliases.zsh
 
 if (( $+commands[oh-my-posh] )); then
   # Pick a theme by filename, keeping the previous default as a fallback.
-  omp_config="$HOME/.config/omp/${WORKSTATION_OMP_THEME:-eldritch.yaml}"
+  omp_config="$HOME/.config/omp/$WORKSTATION_OMP_THEME"
   [[ -r $omp_config ]] || omp_config="$HOME/.config/omp/oh-my-posh-minimal.yaml"
   if [[ -r $omp_config ]]; then
     eval "$(oh-my-posh init zsh --config "$omp_config")"
@@ -35,9 +38,10 @@ if (( $+commands[oh-my-posh] )); then
     if [[ -o interactive && -t 1 && -n $KITTY_WINDOW_ID ]]; then
       autoload -Uz add-zsh-hook
       _workstation_omp_cursor() {
-        case ${WORKSTATION_OMP_THEME:-eldritch.yaml} in
+        case $WORKSTATION_OMP_THEME in
           eldritch.yaml)  print -n -- '\e]12;#B7BEF6\a' ;;
           soft-sage.yaml) print -n -- '\e]12;#B9DACA\a' ;;
+          *) [[ -n $_workstation_cursor ]] && printf '\e]12;%s\a' "$_workstation_cursor" ;;
         esac
       }
       add-zsh-hook precmd _workstation_omp_cursor

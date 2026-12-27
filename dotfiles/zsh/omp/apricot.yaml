@@ -1,0 +1,17 @@
+version: 3
+extends: eldritch.yaml
+palette:
+  accent: "#FFAD7D"
+  folder: "#FFF0D9"
+  connector: "#D799B8"
+  iris: "#EAB4D2"
+  rail: "#A0828C"
+  muted: "#C4A8A3"
+  violet: "#E0B6FF"
+  surface: "#3B2C40"
+  mint: "#B5DF96"
+  amber: "#FFD479"
+  rose: "#FF858F"
+  blue: "#A2C7FF"
+  cyan: "#87DFDB"
+  pink: "#F9A4CC"

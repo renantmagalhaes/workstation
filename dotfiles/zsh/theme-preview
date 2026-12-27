@@ -1,0 +1,153 @@
+#!/usr/bin/env zsh
+# Browse the checked-out themes before choosing one for a live shell.
+emulate -R zsh
+setopt errexit
+zmodload zsh/datetime
+zmodload zsh/terminfo
+root=${0:A:h}
+themes=(
+  synthwave-84 night-owl one-dark everforest ayu-mirage github-dark solarized-dark
+  material-palenight cobalt2 cyberdream
+  catppuccin-mocha dracula tokyo-night-storm rose-pine gruvbox-dark nord monokai-pro kanagawa-wave
+  lagoon apricot glacier matcha orchid eldritch soft-sage
+)
+styles=(full compact git clean)
+if [[ $1 == --list ]]; then
+  # Read the base first so partial overrides like Soft Sage inherit Git colors.
+  typeset -A palette
+  setopt extendedglob
+  for name in $themes; do
+    for file in "$root/omp/eldritch.yaml" "$root/omp/$name.yaml"; do
+      while read -r key value; do
+        value=${(Q)value}
+        [[ $value == \#([[:xdigit:]])(#c6) ]] && palette[${key%:}]=$value
+      done < "$file"
+    done
+    printf '%-20s' "$name"
+    for key in connector accent folder violet mint amber rose; do
+      print -nP "%F{$palette[$key]}██%f "
+    done
+    print
+  done
+  exit
+fi
+
+integer page=1 style=1
+if [[ -n $1 && $1 != --all ]]; then
+  name=${1%.yaml}
+  page=${themes[(ie)$name]}
+  if (( page > $#themes )); then
+    print -ru2 -- "Unknown theme '$name'. Choose from ${(j:, :)themes}."
+    exit 2
+  fi
+fi
+if (( COLUMNS > 0 && COLUMNS < 76 )); then
+  style=2
+fi
+
+for tool in oh-my-posh lsd git; do
+  (( $+commands[$tool] )) || { print -ru2 -- "Missing $tool"; exit 1; }
+done
+
+# Use the same files, ages and Git changes on every page, even outside a repo.
+sample=$(mktemp -d)
+integer gallery_active=0
+cleanup() {
+  (( gallery_active )) && end_gallery
+  command rm -rf -- "$sample"
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM HUP
+(
+  cd "$sample"
+  mkdir -p .config/lsd studio/src
+  ln -s "$root/colors.yaml" .config/lsd/colors.yaml
+  ln -s "$root/lsd-config.yaml" .config/lsd/config.yaml
+  cd studio
+  print '# Studio' > README.md
+  print '#!/bin/sh' > build.sh
+  chmod +x build.sh
+  print 'port: 8000' > config.yaml
+  print '<svg/>' > logo.svg
+  ln -s src current
+  # Sparse file to show the larger size class.
+  dd if=/dev/zero of=release.zip bs=1 count=1 seek=2097151 2>/dev/null
+  touch -t "$(strftime '%Y%m%d%H%M' $((EPOCHSECONDS - 14400)))" config.yaml logo.svg
+  touch -t "$(strftime '%Y%m%d%H%M' $((EPOCHSECONDS - 259200)))" release.zip
+  unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE
+  export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
+  git init -q --template= -b main
+  git add README.md build.sh
+  print 'Run ./build.sh' >> README.md
+)
+
+unset POSH_SESSION_ID NO_COLOR
+render() (
+  export HOME=$sample XDG_CONFIG_HOME=$sample/.config XDG_CACHE_HOME=$sample/cache
+  unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE
+  cd "$sample/studio"
+  WORKSTATION_OMP_THEME=$themes[page].yaml
+  WORKSTATION_LSD_STYLE=$styles[style]
+  source "$root/zsh-files/lsd.zsh"
+  local -a prompt_cmd=(oh-my-posh print primary --shell universal
+                       --config "$root/omp/$WORKSTATION_OMP_THEME"
+                       --terminal-width $(( COLUMNS > 0 ? COLUMNS : 90 )))
+  local icons=always
+  [[ $styles[style] == clean ]] && icons=never
+  local accent=${${LS_COLORS%%:*}#di=}
+  printf '\e[%sm%02d / %02d   %s\e[0m    lsd · %s\n\n' "$accent" $page $#themes "$themes[page]" "$styles[style]"
+  "${prompt_cmd[@]}" --status 0
+  print 'ls -l'
+  lsd --color always --icon "$icons" --group-dirs=first -l
+  print
+  "${prompt_cmd[@]}" --status 1 --execution-time 3456
+  print
+)
+
+if [[ -n $1 && $1 != --all && ( ! -t 0 || ! -t 1 ) ]]; then
+  render
+  exit
+fi
+if [[ $1 == --all || ! -t 0 || ! -t 1 ]]; then
+  for ((page=1; page <= $#themes; page++)); do
+    render
+    print
+  done
+  exit
+fi
+
+start_gallery() {
+  gallery_active=1
+  print -rn -- "$terminfo[smcup]$terminfo[civis]"
+}
+end_gallery() {
+  print -rn -- "$terminfo[cnorm]$terminfo[rmcup]"
+  gallery_active=0
+}
+
+start_gallery
+while true; do
+  frame=$(render)
+  print -rn -- "$terminfo[clear]$frame"
+  print
+  print
+  print '← → theme   ↑ ↓ lsd   Enter try   q quit'
+  read -rsk 1 key || break
+  if [[ $key == $'\e' ]]; then
+    read -rsk 1 -t 0.2 prefix || break
+    read -rsk 1 -t 0.2 key || continue
+  fi
+  case $key in
+    C|l|' ') page=$((page % $#themes + 1)) ;;
+    D|h) page=$(((page + $#themes - 2) % $#themes + 1)) ;;
+    B|j) style=$((style % $#styles + 1)) ;;
+    A|k) style=$(((style + $#styles - 2) % $#styles + 1)) ;;
+    $'\n'|$'\r')
+      end_gallery
+      print "Trying $themes[page] with $styles[style] listings. Run exit to return."
+      WORKSTATION_OMP_THEME=$themes[page].yaml WORKSTATION_LSD_STYLE=$styles[style] zsh -i || true
+      start_gallery ;;
+    q|Q) break ;;
+  esac
+done

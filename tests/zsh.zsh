@@ -3,7 +3,7 @@
 emulate -R zsh
 setopt errexit
 root=${0:A:h:h}/dotfiles/zsh
-for file in "$root"/{zshenv,zshrc,zsh-files/*.zsh}; do
+for file in "$root"/{zshenv,zshrc,theme-preview,zsh-files/*.zsh}; do
   zsh -fn "$file"
 done
 for tool in bat fd fzf zoxide git; do
@@ -16,6 +16,7 @@ export HOME="$sandbox/home" _ZO_DATA_DIR="$sandbox/zo" XDG_CONFIG_HOME="$sandbox
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
 unset _ZO_EXCLUDE_DIRS _ZO_RESOLVE_SYMLINKS FZF_DEFAULT_OPTS BAT_PAGER ZDOTDIR ZSH_CUSTOM
 unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE
+unset WORKSTATION_OMP_THEME WORKSTATION_LSD_STYLE
 mkdir -p "$HOME" "$_ZO_DATA_DIR"
 builtin cd "$HOME"
 source "$root/zsh-files/functions.zsh"
@@ -86,6 +87,7 @@ ln -s "$root/zsh-files" "$HOME/.zsh"
 alias tailf='tail -f | bat' visearch='nvim'
 unsetopt errexit
 source "$root/zshrc" || fail "startup"
+[[ $WORKSTATION_OMP_THEME == dracula.yaml && $WORKSTATION_LSD_STYLE == full ]] || fail "default theme and listing"
 before_path=$PATH
 before_fpath=$FPATH
 source "$root/zshrc" || fail "reload"
@@ -101,7 +103,7 @@ if (( $+commands[lsd] )); then
       mkdir "$sandbox/$mode"
       chmod "$mode" "$sandbox/$mode"
       listing=$(command lsd -d --color always --icon always "$sandbox/$mode")
-      [[ $listing == *$'\e[38;2;181;153;255m'* && $listing != *$'\e[48;'* ]] || fail "directory color for mode $mode"
+      [[ $listing == *$'\e[38;2;189;147;249m'* && $listing != *$'\e[48;'* ]] || fail "directory color for mode $mode"
     done
     if [[ -r /proc/self/mountinfo ]] && (( $+commands[python3] && $+commands[script] )); then
       # Use an existing Linux mount and a local namesake, with no mount privileges.
@@ -109,11 +111,38 @@ if (( $+commands[lsd] )); then
       chmod 777 "$sandbox/777/proc"
       listing=$(script -qec 'python3 -IS "$HOME/.zsh/lsd-mounts.py" -1d --color always --icon always /proc "$HOME/../777/proc"' /dev/null)
       bg=$'\e[48;2;59;48;96m'
-      [[ $listing == *"$bg"$'\e[38;2;213;255;87m \e[38;2;181;153;255m/proc\e[49m'* ]] || fail "mount highlight"
+      [[ $listing == *"$bg"$'\e[38;2;213;255;87m \e[38;2;189;147;249m/proc\e[49m'* ]] || fail "mount highlight"
       [[ $listing != *"$bg"*"$bg"* ]] || fail "highlight on local namesake"
       [[ $listing != *''*''* && $listing != *$'\e]8;'* ]] || fail "false mount or leaked hyperlink"
       [[ $(lsd -d /proc) == /proc ]] || fail "piped lsd output"
     fi
+
+    # The palette must reach filenames, metadata and completions, without
+    # redirecting any other tool's configuration.
+    WORKSTATION_OMP_THEME=lagoon.yaml
+    WORKSTATION_LSD_STYLE=full
+    unsetopt errexit
+    source "$root/zshrc" || fail "themed reload"
+    setopt errexit
+    listing=$(lsd -ld --color always "$sandbox/1777")
+    [[ $listing == *$'\e[38;2;87;227;204m'* && $listing == *$'\e[38;2;149;199;255m'* ]] || fail "Lagoon directory and owner"
+    zstyle -a ':completion:*' list-colors colors
+    [[ $colors[1] == 'di=01;38;2;87;227;204' ]] || fail "Lagoon completion"
+    if [[ -r /proc/self/mountinfo ]] && (( $+commands[python3] && $+commands[script] )); then
+      listing=$(script -qec 'python3 -IS "$HOME/.zsh/lsd-mounts.py" -1d --color always --icon always /proc' /dev/null)
+      [[ $listing == *$' \e[38;2;87;227;204m/proc\e[49m'* ]] || fail "Lagoon mount highlight"
+    fi
+    lsd -d "$HOME" >/dev/null
+    [[ $HOME == "$sandbox/home" && $XDG_CONFIG_HOME == "$sandbox/config" ]] || fail "lsd changed shell environment"
+    for WORKSTATION_LSD_STYLE in compact git clean; do
+      source "$root/zsh-files/lsd.zsh"
+      listing=$(lsd -ld --color never "$sandbox/1777")
+      case $WORKSTATION_LSD_STYLE in
+        compact) [[ $listing == [[:digit:]]* && $listing != <->-<->-<->* ]] || fail "compact listing" ;;
+        git) [[ $listing == *rwx*:* ]] || fail "Git listing" ;;
+        clean) [[ $listing == <->-<->-<->* ]] || fail "clean listing" ;;
+      esac
+    done
   )
 fi
 print -r -- 'plain text' > "file with spaces"
@@ -121,6 +150,15 @@ print -r -- 'plain text' > "file with spaces"
 git init -q
 git add -- "file with spaces"
 print -r -- 'new line' >> "file with spaces"
+if (( $+commands[lsd] )); then
+  (
+    WORKSTATION_OMP_THEME=lagoon.yaml
+    WORKSTATION_LSD_STYLE=full
+    source "$root/zsh-files/lsd.zsh"
+    listing=$(lsd -l --color never --icon never "file with spaces")
+    [[ $listing == 'NM '* ]] || fail "Full listing missing staged and modified Git status"
+  )
+fi
 gitd > "$sandbox/diff"
 grep -q 'new line' "$sandbox/diff" || fail "gitd filename"
 print 'Zsh checks passed'
@@ -149,7 +187,24 @@ if (( $+commands[oh-my-posh] )); then
       [[ $prompt_text == *"${4}m┌ "*"${2}m "*"${3}mchild"*"${4}m└ "*"${2}m "* ]] || fail "$1 prompt colors"
     }
     check_palette eldritch '181;153;255' '226;228;243' '181;153;255'
-    check_palette soft-sage '137;187;167' '174;216;193' '187;137;157'
+    check_palette soft-sage '137;187;167' '174;216;193' '203;122;92'
+    check_palette dracula '189;147;249' '248;248;242' '255;121;198'
+    if (( $+commands[lsd] )); then
+      gallery=$(zsh-themes --all)
+      swatches=$(zsh-themes --list)
+      for palette in "$root"/themes/*/lsd/colors.yaml; do
+        theme=${palette:h:h:t}
+        [[ $gallery == *"   $theme"$'\e[0m'* ]] || fail "missing $theme page"
+        WORKSTATION_OMP_THEME=$theme.yaml
+        source "$root/zsh-files/lsd.zsh"
+        accent=${${LS_COLORS%%:*}#di=01;}
+        [[ ${${swatches#*"$theme"}%%$'\n'*} == *"${accent}m██"* ]] || fail "$theme swatch"
+        prompt_text=$(oh-my-posh print primary --shell universal --config "$root/omp/$theme.yaml" --terminal-width 40)
+        [[ $prompt_text == *"${accent}m "* ]] || fail "$theme directory and prompt accents differ"
+      done
+      preview=$(zsh-themes tokyo-night-storm.yaml)
+      [[ $preview == *'   tokyo-night-storm'* && $preview != *'   dracula'* ]] || fail "direct theme preview"
+    fi
     print 'Oh My Posh checks passed'
   )
 fi
