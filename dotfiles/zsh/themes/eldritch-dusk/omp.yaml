@@ -1,0 +1,18 @@
+# Pearl & Iris; tonal lsd: purple permissions, mint date gradient.
+version: 3
+extends: ../eldritch/omp.yaml
+palette:
+  accent: "#B599FF"
+  folder: "#E2E4F3"
+  connector: "#B599FF"
+  iris: "#B599FF"
+  rail: "#878399"
+  muted: "#A6A5BC"
+  violet: "#CBB9FF"
+  surface: "#2C2943"
+  mint: "#76E5B1"
+  amber: "#FFC47C"
+  rose: "#FF828E"
+  blue: "#A3C5FF"
+  cyan: "#79DFEF"
+  pink: "#F5A3D2"

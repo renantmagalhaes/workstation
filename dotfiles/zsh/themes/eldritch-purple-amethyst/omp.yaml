@@ -1,0 +1,18 @@
+# eldritch-lime with a different purple: deeper, more saturated violet.
+version: 3
+extends: ../eldritch/omp.yaml
+palette:
+  accent: "#A77CF0"
+  folder: "#E2E4F3"
+  connector: "#DCF80C"
+  iris: "#A77CF0"
+  rail: "#878399"
+  muted: "#A6A5BC"
+  violet: "#C1A3F4"
+  surface: "#2E2C4A"
+  mint: "#76E5B1"
+  amber: "#FFC47C"
+  rose: "#FF828E"
+  blue: "#A3C5FF"
+  cyan: "#79DFEF"
+  pink: "#F5A3D2"

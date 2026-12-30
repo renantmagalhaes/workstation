@@ -1,0 +1,18 @@
+# eldritch-lime with a different purple: eldritch's own purple: cooler and a little greyer.
+version: 3
+extends: ../eldritch/omp.yaml
+palette:
+  accent: "#A48CF2"
+  folder: "#E2E4F3"
+  connector: "#DCF80C"
+  iris: "#A48CF2"
+  rail: "#878399"
+  muted: "#A6A5BC"
+  violet: "#BFAEF6"
+  surface: "#2E2E4A"
+  mint: "#76E5B1"
+  amber: "#FFC47C"
+  rose: "#FF828E"
+  blue: "#A3C5FF"
+  cyan: "#79DFEF"
+  pink: "#F5A3D2"

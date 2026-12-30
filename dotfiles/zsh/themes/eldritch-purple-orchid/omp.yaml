@@ -1,0 +1,18 @@
+# eldritch-lime with a different purple: warm purple leaning to pink.
+version: 3
+extends: ../eldritch/omp.yaml
+palette:
+  accent: "#C792EA"
+  folder: "#E2E4F3"
+  connector: "#DCF80C"
+  iris: "#C792EA"
+  rail: "#878399"
+  muted: "#A6A5BC"
+  violet: "#D8B3F0"
+  surface: "#322E49"
+  mint: "#76E5B1"
+  amber: "#FFC47C"
+  rose: "#FF828E"
+  blue: "#A3C5FF"
+  cyan: "#79DFEF"
+  pink: "#F5A3D2"

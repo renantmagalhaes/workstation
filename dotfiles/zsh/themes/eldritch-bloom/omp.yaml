@@ -1,0 +1,18 @@
+# Soft Eldritch pink with a cyan connector; tonal pink lsd, purple dates.
+version: 3
+extends: ../eldritch/omp.yaml
+palette:
+  accent: "#F59BCF"
+  folder: "#F5ECF4"
+  connector: "#04D1F9"
+  iris: "#04D1F9"
+  rail: "#7081D0"
+  muted: "#C4AFCB"
+  violet: "#F59BCF"
+  surface: "#33263F"
+  mint: "#37F499"
+  amber: "#F7C67F"
+  rose: "#F0313E"
+  blue: "#8FA6F7"
+  cyan: "#04D1F9"
+  pink: "#A48CF2"

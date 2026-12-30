@@ -1,0 +1,18 @@
+# eldritch-lime with a different purple: dusty and desaturated.
+version: 3
+extends: ../eldritch/omp.yaml
+palette:
+  accent: "#B0A4D8"
+  folder: "#E2E4F3"
+  connector: "#DCF80C"
+  iris: "#B0A4D8"
+  rail: "#878399"
+  muted: "#A6A5BC"
+  violet: "#C8BFE4"
+  surface: "#2F3047"
+  mint: "#76E5B1"
+  amber: "#FFC47C"
+  rose: "#FF828E"
+  blue: "#A3C5FF"
+  cyan: "#79DFEF"
+  pink: "#F5A3D2"

@@ -1,0 +1,18 @@
+# Canonical Eldritch; heat lsd: green-to-cyan dates, cyan-to-red sizes.
+version: 3
+extends: ../eldritch/omp.yaml
+palette:
+  accent: "#A48CF2"
+  folder: "#EBFAFA"
+  connector: "#04D1F9"
+  iris: "#F265B5"
+  rail: "#7081D0"
+  muted: "#A5AFD9"
+  violet: "#04D1F9"
+  surface: "#292E42"
+  mint: "#37F499"
+  amber: "#F7C67F"
+  rose: "#F16C75"
+  blue: "#8FA6F7"
+  cyan: "#04D1F9"
+  pink: "#F265B5"

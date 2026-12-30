@@ -40,6 +40,17 @@ Zsh uses [the minimal prompt](zzz-extras/oh-my-posh-minimal.yaml).
 
 ## Palettes
 
+The Eldritch variants also differ in how lsd uses the palette:
+
+- **tonal**: one hue per column, like the original colors. Permissions are
+  shades of one hue and dates fade along a gradient.
+- **quiet**: grey metadata. Color appears only on executables, recent dates,
+  large files and Git changes.
+- **mono**: shades of the accent. Only executables, large files and Git changes
+  break out.
+- **heat**: muted permissions. Dates go from green to cyan to grey and sizes
+  from cyan to amber to red.
+
 These palettes target Kitty's Eldritch Dark background. Some shades are adjusted
 for contrast. Each theme name links to its directory and the adjacent link gives
 the palette reference when available.
@@ -56,10 +67,20 @@ the palette reference when available.
 | [`eldritch`](eldritch/) · Pearl & Iris                                                                                                              | Pearl and iris                                | `full`              |
 | [`eldritch-abyss`](eldritch-abyss/) · Deep Eldritch: dark cyan, magenta, inset Git                                                                  | Dark cyan, iris and magenta                   | `full`              |
 | [`eldritch-acid`](eldritch-acid/) · Eldritch with its own acid yellow connector                                                                     | Purple, acid yellow and green                 | `full`              |
+| [`eldritch-aurora`](eldritch-aurora/) · Canonical Eldritch · heat lsd                                                                               | Purple, cyan and neon green                   | `full`              |
+| [`eldritch-bloom`](eldritch-bloom/) · Soft pink · tonal lsd                                                                                         | Pink, cyan and purple                         | `full`              |
+| [`eldritch-dusk`](eldritch-dusk/) · Pearl & Iris · tonal lsd                                                                                        | Pearl, iris and mint                          | `full`              |
+| [`eldritch-frost`](eldritch-frost/) · Cyan-led · tonal lsd                                                                                          | Cyan, purple and pearl                        | `full`              |
+| [`eldritch-hush`](eldritch-hush/) · Pearl & Iris, lime connector · quiet lsd                                                                        | Pearl, iris and lime                          | `full`              |
+| [`eldritch-ink`](eldritch-ink/) · Pearl & Iris · mono lsd                                                                                           | Pearl, iris and cyan                          | `full`              |
+| [`eldritch-lantern`](eldritch-lantern/) · Pearl & Iris, lime connector · mono lsd                                                                   | Pearl, iris and lime                          | `full`              |
 | [`eldritch-lime`](eldritch-lime/) · Pearl & Iris with lime connector                                                                                | Pearl and iris                                | `full`              |
+| [`eldritch-moss`](eldritch-moss/) · Green-led · tonal lsd                                                                                           | Seafoam, purple and pearl                     | `full`              |
 | [`eldritch-neon`](eldritch-neon/) · Canonical Eldritch palette                                                                                      | Purple, cyan and neon green                   | `full`              |
+| [`eldritch-spectre`](eldritch-spectre/) · Canonical Eldritch, lime connector · quiet lsd                                                            | Purple, lime and neon green                   | `full`              |
 | [`eldritch-tide`](eldritch-tide/) · Cyan-led Eldritch                                                                                               | Cyan, purple and pearl                        | `full`              |
 | [`eldritch-venom`](eldritch-venom/) · Eldritch pink and green                                                                                       | Hot pink, neon green and red                  | `full`              |
+| [`eldritch-void`](eldritch-void/) · Deep Eldritch · quiet lsd                                                                                       | Iris, dark cyan and magenta                   | `full`              |
 | [`eldritch-wraith`](eldritch-wraith/) · Desaturated Eldritch                                                                                        | Pearl, comment blue and pastels               | `full`              |
 | [`everforest`](everforest/) · [Everforest](https://github.com/sainnhe/everforest/blob/master/autoload/everforest.vim)                               | Moss, muted teal and sand                     | `full`              |
 | [`github-dark`](github-dark/) · [GitHub Dark](https://github.com/github/github-vscode-theme)                                                        | Blue, silver and coral                        | `git`               |

@@ -1,0 +1,18 @@
+# Cyan-led Eldritch; tonal cyan lsd.
+version: 3
+extends: ../eldritch/omp.yaml
+palette:
+  accent: "#04D1F9"
+  folder: "#EBFAFA"
+  connector: "#A48CF2"
+  iris: "#A48CF2"
+  rail: "#7081D0"
+  muted: "#9CB4D8"
+  violet: "#7FE3FA"
+  surface: "#1E2D42"
+  mint: "#37F499"
+  amber: "#F7C67F"
+  rose: "#F16C75"
+  blue: "#8FA6F7"
+  cyan: "#4FE0FB"
+  pink: "#F265B5"
