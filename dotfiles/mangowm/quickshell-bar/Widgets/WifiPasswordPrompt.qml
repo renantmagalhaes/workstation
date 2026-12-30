@@ -16,7 +16,9 @@ Rectangle {
     border.width: 1
     border.color: Qt.alpha(Theme.accent, 0.45)
 
-    readonly property bool busy: Control.wifiConnectingSsid !== ""
+    // Busy only while *this* network is connecting; another attempt in
+    // flight is cancelled when this one is submitted.
+    readonly property bool busy: Control.wifiConnectingSsid !== "" && Control.wifiConnectingSsid === Control.wifiPromptSsid
     readonly property bool canSubmit: input.text.length > 0 && !busy
 
     function submit() {
@@ -133,9 +135,11 @@ Rectangle {
             anchors.right: parent.right
             spacing: 6
 
+            // While connecting this aborts the attempt; otherwise it just
+            // closes the prompt.
             PillButton {
-                text: "Cancel"
-                onActivated: Control.closeWifiPrompt()
+                text: root.busy ? "Stop" : "Cancel"
+                onActivated: root.busy ? Control.cancelWifiConnect() : Control.closeWifiPrompt()
             }
 
             PillButton {

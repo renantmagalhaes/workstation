@@ -150,15 +150,34 @@ Singleton {
         wifiError = "";
     }
 
+    // Picking a network while another attempt is running cancels that one and
+    // starts this one as soon as it has wound down.
+    property var _queuedConnect: null
+
     function connectWifi(ssid, password) {
         if (!ssid) return;
+        if (wifiConnector.running) {
+            _queuedConnect = { ssid: ssid, password: password ?? "" };
+            cancelWifiConnect();
+            return;
+        }
         wifiError = "";
-        wifiConnectingSsid = ssid;
+        wifiConnector.cancelled = false;
+        wifiConnector.cancelMessage = "";
         wifiConnector.targetSsid = ssid;
-        wifiConnector.running = false;
+        // Handed over on stdin once the process is up (see onStarted), then
+        // dropped: it never sits in argv, the environment, or here.
+        wifiConnector.pendingSecret = password ?? "";
+        wifiConnector.stdinEnabled = true;
         wifiConnector.command = ["bash", Paths.script("control.sh"), "wifi-connect", ssid];
-        wifiConnector.environment = ({ WIFI_PASSWORD: password ?? "" });
         wifiConnector.running = true;
+        if (!wifiConnector.running) {
+            wifiConnector.pendingSecret = "";
+            wifiError = "Couldn't start the connection helper";
+            return;
+        }
+        wifiConnectingSsid = ssid;
+        connectWatchdog.restart();
     }
 
     function disconnectWifi() {
@@ -167,14 +186,58 @@ Singleton {
         act(["wifi-disconnect"]);
     }
 
+    // Abort a connection attempt. control.sh traps the signal: it stops
+    // nmcli, deactivates the activation if it is still in progress (never a
+    // working connection) and deletes a profile it created for this attempt.
+    function cancelWifiConnect() {
+        if (!wifiConnector.running) {
+            // Nothing is actually running -- never leave the UI stuck on a
+            // stale "Connecting…".
+            wifiConnectingSsid = "";
+            return;
+        }
+        wifiConnector.cancelled = true;
+        wifiConnector.signal(15);
+        cancelKill.restart();
+    }
+
+    // Delete every saved profile for ssid. Errors (e.g. a system-wide profile
+    // whose admin prompt was dismissed) surface as wifiError.
+    function forgetWifi(ssid) {
+        if (!ssid || forgetter.running) return;
+        wifiError = "";
+        if (wifiPromptSsid === ssid) wifiPromptSsid = "";
+        forgetter.command = ["bash", Paths.script("control.sh"), "wifi-forget", ssid];
+        forgetter.running = true;
+    }
+
+    // Two passes: NetworkManager's cached results first -- instant, and they
+    // already include the network you're on -- then a real scan, which can
+    // take several seconds when the cache is stale. The list fills in at
+    // once and refreshes when the scan lands, instead of sitting empty.
+    property string _scanNext: ""
+
     function scanWifi(forceRescan) {
         if (!wifiRadio && wifiDevice === "") return;
+        // Stop any pass in flight first: its exit handler must not see the
+        // new state below and fire the second pass early.
+        _scanNext = "";
+        lister.running = false;
         scanning = true;
         scanGuard.restart();
-        if (lister.running) {
-            lister.running = false;
-        }
-        lister.command = forceRescan
+        _scanNext = forceRescan ? "--rescan" : "auto";
+        lister.command = ["bash", Paths.script("control.sh"), "wifi-list", "--cached"];
+        lister.running = true;
+    }
+
+    function _runScanPass() {
+        // A stale exit (from a pass that scanWifi() replaced) can land while
+        // the new cached pass is running; that pass's own exit will come
+        // back here.
+        if (lister.running || _scanNext === "") return;
+        const mode = _scanNext;
+        _scanNext = "";
+        lister.command = mode === "--rescan"
             ? ["bash", Paths.script("control.sh"), "wifi-list", "--rescan"]
             : ["bash", Paths.script("control.sh"), "wifi-list"];
         lister.running = true;
@@ -204,13 +267,28 @@ Singleton {
         property string targetSsid: ""
         property string lastErr: ""
         property bool failed: false
+        // Set by cancelWifiConnect(): the failure that follows is expected
+        // and not worth an error message.
+        property bool cancelled: false
+        // What to show once a cancelled attempt has wound down: nothing for a
+        // user cancel, a reason when the watchdog pulled the plug.
+        property string cancelMessage: ""
+        property string pendingSecret: ""
 
         onStarted: {
             lastErr = "";
             failed = false;
+            write(pendingSecret + "\n");
+            pendingSecret = "";
+            stdinEnabled = false;   // closes stdin; the script reads one line
         }
 
+
         function applyFailure(msg) {
+            if (cancelled) {
+                root.wifiError = cancelMessage;
+                return;
+            }
             const cleaned = (msg ?? "").trim() || "Failed to connect to Wi-Fi";
             root.wifiError = cleaned;
             // If an existing saved profile lacks or has invalid secrets, open
@@ -231,6 +309,13 @@ Singleton {
 
         onExited: (code, status) => {
             root.wifiConnectingSsid = "";
+            connectWatchdog.stop();
+            cancelKill.stop();
+            if (root._queuedConnect) {
+                const next = root._queuedConnect;
+                root._queuedConnect = null;
+                Qt.callLater(() => root.connectWifi(next.ssid, next.password));
+            }
             if (code === 0) {
                 root.wifiPromptSsid = "";
                 root.wifiError = "";
@@ -354,14 +439,54 @@ Singleton {
                         console.warn("Failed to parse wifi networks:", e);
                     }
                 }
-                root.scanning = false;
-                scanGuard.stop();
             }
         }
 
         onExited: {
+            if (root._scanNext !== "") {
+                Qt.callLater(root._runScanPass);
+                return;
+            }
             root.scanning = false;
             scanGuard.stop();
+        }
+    }
+
+    // Belt and braces over nmcli's own 30 s limit: whatever happens, the UI
+    // never sits on "Connecting…" for longer than this.
+    Timer {
+        id: connectWatchdog
+        interval: 45000
+        onTriggered: {
+            if (!wifiConnector.running) {
+                root.wifiConnectingSsid = "";
+                return;
+            }
+            wifiConnector.cancelMessage = "Timed out waiting for the network";
+            root.cancelWifiConnect();
+        }
+    }
+
+    // If the helper doesn't wind down after a cancel, kill it outright.
+    Timer {
+        id: cancelKill
+        interval: 4000
+        onTriggered: if (wifiConnector.running) wifiConnector.signal(9)
+    }
+
+    Process {
+        id: forgetter
+
+        stderr: StdioCollector {
+            onStreamFinished: {
+                const err = (text ?? "").trim();
+                if (err !== "") root.wifiError = err;
+            }
+        }
+
+        onExited: {
+            root._runProbe();
+            if (root.wifiListVisible && root.wifiRadio) root.scanWifi();
         }
     }
 

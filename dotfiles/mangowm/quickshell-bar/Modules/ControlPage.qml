@@ -31,6 +31,15 @@ Item {
         return "Offline";
     }
 
+    // The scan list, with the network you're on pinned first even before any
+    // scan result has arrived -- Control already knows its name from the
+    // state probe.
+    readonly property var wifiRows: {
+        const list = Control.wifiNetworks ?? [];
+        if (!Control.wifiConnected || list.some(n => n.active || n.ssid === Control.wifiSsid)) return list;
+        return [{ ssid: Control.wifiSsid, active: true, saved: true, signal: 100, security: "" }].concat(list);
+    }
+
     readonly property Item currentView: view === "network" ? networkView : view === "bluetooth" ? btView : mainView
 
     implicitHeight: currentView.implicitHeight + Theme.panelPad * 2
@@ -428,7 +437,7 @@ Item {
             clip: true
             interactive: contentHeight > height
             boundsBehavior: Flickable.StopAtBounds
-            visible: root.hasWifi && Control.wifiRadio && Control.wifiNetworks.length > 0
+            visible: root.hasWifi && Control.wifiRadio && root.wifiRows.length > 0
 
             Column {
                 id: wifiList
@@ -437,17 +446,26 @@ Item {
                 spacing: 2
 
                 Repeater {
-                    model: Control.wifiNetworks
+                    model: root.wifiRows
 
                     delegate: DeviceRow {
+                        id: netRow
+
                         required property var modelData
+
+                        readonly property bool connecting: Control.wifiConnectingSsid === modelData.ssid
+                        // Forget is two-step: the first click arms it for a
+                        // few seconds and says so in the badge.
+                        property bool forgetArmed: false
 
                         width: wifiList.width
                         label: modelData.ssid
                         selected: modelData.active === true
-                        busy: Control.wifiConnectingSsid === modelData.ssid
-                        badge: modelData.active ? "Connected" : (modelData.saved ? "Saved" : "")
-                        rightIcon: modelData.security ? "󰌾" : ""
+                        busy: connecting
+                        actionsPinned: connecting || forgetArmed
+                        badge: forgetArmed ? "Click again to forget"
+                            : modelData.active ? "Connected" : (modelData.saved ? "Saved" : "")
+                        rightIcon: modelData.security && !showActions ? "󰌾" : ""
                         icon: {
                             const sig = modelData.signal || 0;
                             if (sig >= 75) return "󰤨";
@@ -455,11 +473,14 @@ Item {
                             if (sig >= 25) return "󰤢";
                             return "󰤟";
                         }
+
+                        // The connected row does nothing on click: leaving a
+                        // network is the explicit Disconnect button now.
                         onActivated: {
-                            if (Control.wifiConnectingSsid !== "") return;
-                            if (modelData.active) {
-                                Control.disconnectWifi();
-                            } else if (modelData.saved || !modelData.security) {
+                            // Another network mid-connect is fine: Control
+                            // cancels that attempt and starts this one.
+                            if (modelData.active || netRow.connecting) return;
+                            if (modelData.saved || !modelData.security) {
                                 Control.closeWifiPrompt();
                                 Control.connectWifi(modelData.ssid, "");
                             } else if (modelData.security.indexOf("802.1X") !== -1) {
@@ -467,6 +488,45 @@ Item {
                                 Control.wifiError = `${modelData.ssid} uses Enterprise (802.1X) — set it up in Network settings`;
                             } else {
                                 Control.openWifiPrompt(modelData.ssid);
+                            }
+                        }
+
+                        Timer {
+                            id: disarm
+                            interval: 3000
+                            onTriggered: netRow.forgetArmed = false
+                        }
+
+                        IconButton {
+                            visible: netRow.connecting
+                            size: 22
+                            glyph: "󰅖"
+                            accent: Theme.urgent
+                            onActivated: Control.cancelWifiConnect()
+                        }
+
+                        IconButton {
+                            visible: netRow.modelData.active && !netRow.connecting
+                            size: 22
+                            glyph: "󰖪"
+                            onActivated: Control.disconnectWifi()
+                        }
+
+                        IconButton {
+                            visible: netRow.modelData.saved && !netRow.connecting
+                            size: 22
+                            glyph: "󰆴"
+                            accent: Theme.urgent
+                            idleColor: netRow.forgetArmed ? Theme.urgent : Theme.fgDim
+                            onActivated: {
+                                if (!netRow.forgetArmed) {
+                                    netRow.forgetArmed = true;
+                                    disarm.restart();
+                                    return;
+                                }
+                                netRow.forgetArmed = false;
+                                disarm.stop();
+                                Control.forgetWifi(netRow.modelData.ssid);
                             }
                         }
                     }
@@ -486,7 +546,7 @@ Item {
         }
 
         Hint {
-            visible: root.hasWifi && (!Control.wifiRadio || Control.wifiNetworks.length === 0)
+            visible: root.hasWifi && (!Control.wifiRadio || root.wifiRows.length === 0)
             text: !Control.wifiRadio ? "Wi-Fi is off" : Control.scanning ? "Scanning…" : "No networks found"
         }
 
