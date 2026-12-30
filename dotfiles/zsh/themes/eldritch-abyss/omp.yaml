@@ -1,0 +1,18 @@
+# Deep Eldritch: dark cyan, magenta and an inset Git surface.
+version: 3
+extends: ../eldritch/omp.yaml
+palette:
+  accent: "#A48CF2"
+  folder: "#C9D1F2"
+  connector: "#10A1BD"
+  iris: "#10A1BD"
+  rail: "#646EA0"
+  muted: "#8F98C4"
+  violet: "#B6A6F5"
+  surface: "#1B1D2E"
+  mint: "#33C57F"
+  amber: "#E0B56F"
+  rose: "#D9596A"
+  blue: "#7081D0"
+  cyan: "#10A1BD"
+  pink: "#BF4F8E"

@@ -1,0 +1,18 @@
+# Eldritch pink and green, with bright red reserved for errors.
+version: 3
+extends: ../eldritch/omp.yaml
+palette:
+  accent: "#F265B5"
+  folder: "#EBFAFA"
+  connector: "#37F499"
+  iris: "#37F499"
+  rail: "#7081D0"
+  muted: "#B3A9D6"
+  violet: "#F59BCF"
+  surface: "#33243F"
+  mint: "#69F8B3"
+  amber: "#F7C67F"
+  rose: "#F0313E"
+  blue: "#8FA6F7"
+  cyan: "#04D1F9"
+  pink: "#A48CF2"

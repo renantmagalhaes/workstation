@@ -1,0 +1,18 @@
+# Eldritch purple with its own acid yellow as the connector.
+version: 3
+extends: ../eldritch/omp.yaml
+palette:
+  accent: "#A48CF2"
+  folder: "#EBFAFA"
+  connector: "#E9F941"
+  iris: "#37F499"
+  rail: "#7081D0"
+  muted: "#A5AFD9"
+  violet: "#F1FC79"
+  surface: "#2A2546"
+  mint: "#37F499"
+  amber: "#F7C67F"
+  rose: "#F16C75"
+  blue: "#8FA6F7"
+  cyan: "#04D1F9"
+  pink: "#F265B5"

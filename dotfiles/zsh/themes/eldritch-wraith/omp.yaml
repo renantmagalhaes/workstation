@@ -1,0 +1,18 @@
+# Desaturated Eldritch: pearl, comment blue and soft pastels.
+version: 3
+extends: ../eldritch/omp.yaml
+palette:
+  accent: "#B8C0E8"
+  folder: "#EBFAFA"
+  connector: "#7081D0"
+  iris: "#A48CF2"
+  rail: "#5F6A9E"
+  muted: "#8E97C2"
+  violet: "#C9C3EE"
+  surface: "#292E42"
+  mint: "#8FE3BC"
+  amber: "#E8CC9A"
+  rose: "#E88A92"
+  blue: "#A3B4EA"
+  cyan: "#93D9E8"
+  pink: "#D9A3C8"
