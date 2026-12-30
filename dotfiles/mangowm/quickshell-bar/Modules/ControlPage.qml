@@ -326,6 +326,29 @@ Item {
         ThemePicker {
             width: parent.width
         }
+
+        // Scales every Theme duration to zero: no pour, no morphs, no slides.
+        Item {
+            width: parent.width
+            height: 24
+
+            Text {
+                anchors.left: parent.left
+                anchors.verticalCenter: parent.verticalCenter
+                text: "Reduce motion"
+                color: Theme.fgDim
+                font.family: Theme.fontFamily
+                renderType: Text.QtRendering
+                font.pixelSize: Theme.fontSizeSmall - 1
+            }
+
+            ToggleSwitch {
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                checked: Settings.reduceMotion
+                onToggled: Settings.reduceMotion = !Settings.reduceMotion
+            }
+        }
     }
 
     // ---- Network -------------------------------------------------------------

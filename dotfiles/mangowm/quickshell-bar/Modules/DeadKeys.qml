@@ -14,7 +14,12 @@ PanelWindow {
     anchors { top: true; bottom: true; left: true; right: true }
     exclusionMode: ExclusionMode.Ignore
     color: "transparent"
-    visible: DeadKeysManager.open
+    visible: DeadKeysManager.open || card.opacity > 0
+    // While the exit fade plays the surface is still mapped; let clicks
+    // through to whatever is underneath instead of eating them.
+    mask: DeadKeysManager.open ? null : passThrough
+
+    Region { id: passThrough }
 
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "quickshell-deadkeys"
@@ -26,6 +31,7 @@ PanelWindow {
     // Click outside dismiss
     MouseArea {
         anchors.fill: parent
+        enabled: DeadKeysManager.open
         onClicked: DeadKeysManager.closePicker()
     }
 
@@ -52,8 +58,25 @@ PanelWindow {
 
         opacity: DeadKeysManager.open ? 1.0 : 0.0
         scale: DeadKeysManager.open ? 1.0 : 0.95
-        Behavior on opacity { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
-        Behavior on scale { NumberAnimation { duration: 180; easing.type: Easing.OutQuad } }
+
+        // Same entrance as the other centred pickers: fade + slight grow on
+        // the open curve, a quicker accelerating exit. The window stays mapped
+        // until the fade finishes so the exit is actually seen.
+        Behavior on scale {
+            NumberAnimation {
+                duration: DeadKeysManager.open ? Theme.durSlow : Theme.durNormal
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: DeadKeysManager.open ? Theme.curveOpen : Theme.curveClose
+            }
+        }
+
+        Behavior on opacity {
+            NumberAnimation {
+                duration: DeadKeysManager.open ? Theme.durSlow : Theme.durNormal
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: DeadKeysManager.open ? Theme.curveMorph : Theme.curveClose
+            }
+        }
 
         // Swallow clicks so the backdrop doesn't dismiss
         MouseArea { anchors.fill: parent }

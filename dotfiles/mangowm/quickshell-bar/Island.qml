@@ -81,14 +81,88 @@ Item {
         if (!entry) return;
 
         closeAnim.stop();
-        if (shownPage !== "" && shownPage !== page && panel.progress > 0) {
+        const fresh = panel.progress <= 0;
+        if (shownPage !== "" && shownPage !== page && !fresh) {
             morphing = true;
             morphTimer.restart();
         }
         panelW = entry.width;
         panelMinH = entry.height;
         shownPage = page;
+        if (fresh) contentIn.restart();
         if (panel.progress < 1) openAnim.start();
+    }
+
+    // ---- Hover preload -----------------------------------------------------
+    // Resting on a chip builds its page in the background (asynchronously, so
+    // the hover itself never stutters). Clicking then reuses that instance:
+    // the pour starts with the content already there instead of paying for
+    // page construction on the first frame. Dropped again if you move on.
+    readonly property string hoverPage: {
+        for (const name in pages) {
+            if (pages[name].slot?.hovered) return name;
+        }
+        return "";
+    }
+    property string preloadPage: ""
+    readonly property string loadedPage: shownPage !== "" ? shownPage : preloadPage
+
+    onHoverPageChanged: {
+        if (hoverPage !== "") {
+            preloadDrop.stop();
+            preloadDelay.restart();
+        } else {
+            preloadDelay.stop();
+            preloadDrop.restart();
+        }
+    }
+
+    Timer {
+        id: preloadDelay
+        interval: 90
+        onTriggered: root.preloadPage = root.hoverPage
+    }
+
+    Timer {
+        id: preloadDrop
+        interval: 1500
+        onTriggered: if (root.hoverPage === "") root.preloadPage = ""
+    }
+
+    // ---- Content entrance --------------------------------------------------
+    // On a fresh open the content rises a few pixels into place just behind
+    // the pour, so the shape leads and the content settles into it.
+    property real contentShift: 0
+
+    SequentialAnimation {
+        id: contentIn
+
+        ScriptAction {
+            script: {
+                pageLoader.opacity = 0;
+                root.contentShift = 8;
+            }
+        }
+        PauseAnimation {
+            duration: Theme.durPanelOpen * 0.15
+        }
+        ParallelAnimation {
+            NumberAnimation {
+                target: pageLoader
+                property: "opacity"
+                to: 1
+                duration: Theme.durNormal
+                easing.type: Easing.OutQuad
+            }
+            NumberAnimation {
+                target: root
+                property: "contentShift"
+                to: 0
+                duration: Theme.durMorph
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: Theme.curveMorph
+            }
+        }
     }
 
     // Centre of the chip that owns the panel, in island coordinates. Pure
@@ -406,6 +480,12 @@ Item {
         easing.type: Easing.BezierSpline
         easing.bezierCurve: Theme.curveClose
         onFinished: {
+            // A real close always destroys the page, even if the pointer is
+            // still resting on its chip: otherwise the preload would keep the
+            // closed instance alive (and its state, timers and bindings with
+            // it) and the next open would resume where it left off.
+            preloadDelay.stop();
+            root.preloadPage = "";
             root.shownPage = "";
             root.morphing = false;
         }
@@ -498,15 +578,18 @@ Item {
                 Loader {
                     id: pageLoader
 
+                    y: root.contentShift
                     width: root.panelW
                     height: root.contentHeight
-                    active: root.panelVisible
-                    sourceComponent: root.shown?.component ?? null
+                    active: root.loadedPage !== ""
+                    sourceComponent: root.pages[root.loadedPage]?.component ?? null
+                    // Preloads build in the background; once the page is
+                    // actually shown this flips to false, which forces an
+                    // in-flight load to finish immediately.
+                    asynchronous: root.shownPage === ""
 
-                    onLoaded: {
-                        if (root.morphing) contentFade.restart();
-                        else opacity = 1;
-                    }
+                    // Page-to-page morphs crossfade the new content in.
+                    onLoaded: if (root.morphing) contentFade.restart()
 
                     NumberAnimation {
                         id: contentFade

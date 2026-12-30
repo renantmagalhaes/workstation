@@ -49,13 +49,7 @@ Singleton {
     }
 
     onOpenChanged: {
-        if (!open) {
-            searchQuery = "";
-            calcResult = null;
-            filesResults = [];
-        } else {
-            refreshClients();
-        }
+        if (open) refreshClients();
     }
 
     function toggle(): void {
@@ -72,15 +66,18 @@ Singleton {
         DeadKeysManager.closePicker();
         const mon = Mango.focusedMonitor || (Quickshell.screens[0]?.name ?? "DP-1");
         root.activeMonitorName = mon;
+        // Reset on the way in rather than on the way out: the window stays
+        // mapped through its exit fade, and clearing the query on close made
+        // the content jump while it faded.
+        root.searchQuery = "";
+        root.calcResult = null;
+        root.filesResults = [];
         root.open = true;
         refreshClients();
     }
 
     function closeLauncher(): void {
         root.open = false;
-        root.searchQuery = "";
-        root.calcResult = null;
-        root.filesResults = [];
     }
 
     function cycleMode(forward): void {
@@ -149,7 +146,9 @@ Singleton {
         } else if (typeof client.tag === "number") {
             targetTag = client.tag;
         }
-        Quickshell.execDetached(["sh", "-c", `mmsg dispatch focusmon,${client.monitor}; mmsg dispatch view,${targetTag},1; mmsg dispatch focusid client,${client.id}`]);
+        Quickshell.execDetached(["sh", "-c",
+            'mmsg dispatch "focusmon,$1"; mmsg dispatch "view,$2,1"; mmsg dispatch focusid "client,$3"',
+            "sh", String(client.monitor), String(targetTag), String(client.id)]);
     }
 
     // Close / kill a window
@@ -196,7 +195,7 @@ Singleton {
         if (appid.startsWith("kitty")) {
             Quickshell.execDetached(["kitty"]);
         } else if (client.appid) {
-            Quickshell.execDetached(["sh", "-c", `${client.appid} &`]);
+            Quickshell.execDetached(["sh", "-c", '"$1" &', "sh", String(client.appid)]);
         }
     }
 

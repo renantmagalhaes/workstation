@@ -27,13 +27,16 @@ Singleton {
         DeadKeysManager.closePicker();
         const mon = Mango.focusedMonitor || (Quickshell.screens[0]?.name ?? "DP-1");
         root.activeMonitorName = mon;
+        // Reset on the way in rather than on the way out: the window stays
+        // mapped through its exit fade, and clearing the query on close made
+        // the content jump while it faded.
+        root.searchQuery = "";
         root.open = true;
         Wallpapers.refreshCurrent();
     }
 
     function closePicker(): void {
         root.open = false;
-        root.searchQuery = "";
     }
 
     function setRandomWallpaper(): void {

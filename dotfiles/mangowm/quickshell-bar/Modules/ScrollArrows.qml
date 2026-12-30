@@ -39,9 +39,10 @@ Item {
     }
 
     // A slow breathe, so off-screen windows register peripherally without the
-    // hard blink the waybar version used.
+    // hard blink the waybar version used. Ambient, so it parks under reduced
+    // motion.
     SequentialAnimation {
-        running: root.present
+        running: root.present && !Theme.reduceMotion
         loops: Animation.Infinite
         onStopped: row.opacity = 1
 

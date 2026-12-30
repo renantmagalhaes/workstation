@@ -17,11 +17,9 @@ import "../Widgets"
 //
 // When no track is loaded (player idle or no player registered), the chip
 // collapses to a single dimmed music-note glyph so the picker remains reachable.
-Item {
+ChipBase {
     id: root
 
-    property bool active: false
-    signal activated
 
     // True when there is something meaningful to show -- a playing or paused
     // track. False when a player is registered but idle (no track loaded), or
@@ -36,19 +34,6 @@ Item {
     implicitHeight: Theme.islandHeight
 
 
-    Rectangle {
-        anchors.fill: parent
-        anchors.topMargin: 3
-        anchors.bottomMargin: 3
-        radius: Theme.chipRadius
-        color: root.active ? Theme.pressed : mouse.containsMouse ? Theme.hover : "transparent"
-
-        Behavior on color {
-            ColorAnimation {
-                duration: Theme.durSnappy
-            }
-        }
-    }
 
     // Idle state: no track loaded. Dimmed glyph keeps the chip tappable so
     // the player picker is always reachable.
@@ -159,27 +144,18 @@ Item {
         }
     }
 
-    MouseArea {
-        id: mouse
+    acceptedButtons: Qt.LeftButton | Qt.RightButton
+    wheelEnabled: true
 
-        anchors.fill: parent
-        hoverEnabled: true
-        cursorShape: Qt.PointingHandCursor
-        acceptedButtons: Qt.LeftButton | Qt.RightButton
+    onClicked: button => {
+        if (button === Qt.RightButton) Media.toggle();
+    }
 
-        onClicked: event => {
-            if (event.button === Qt.RightButton)
-                Media.toggle();
-            else
-                root.activated();
-        }
-
-        onWheel: wheel => {
-            wheel.accepted = true;
-            if (wheel.angleDelta.y > 0)
-                Media.previous();
-            else
-                Media.next();
-        }
+    onWheelMoved: wheel => {
+        wheel.accepted = true;
+        if (wheel.angleDelta.y > 0)
+            Media.previous();
+        else
+            Media.next();
     }
 }

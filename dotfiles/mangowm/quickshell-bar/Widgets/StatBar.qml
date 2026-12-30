@@ -58,7 +58,8 @@ Item {
             Behavior on width {
                 NumberAnimation {
                     duration: Theme.durNormal
-                    easing.type: Easing.OutCubic
+                    easing.type: Easing.BezierSpline
+                    easing.bezierCurve: Theme.curveMorph
                 }
             }
             Behavior on color {

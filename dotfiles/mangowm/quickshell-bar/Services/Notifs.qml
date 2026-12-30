@@ -3,6 +3,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Services.Notifications
+import "../Config"
 
 // Native freedesktop notification server using Quickshell.Services.Notifications.
 // Replaces Mako with full in-process notification dispatching, rich card details,
@@ -65,7 +66,7 @@ Singleton {
         root.dnd = !root.dnd;
         if (root.dnd) {
             for (const item of root.list) {
-                item.popup = false;
+                item.hide();
             }
             root.popupVersion++;
             root.notifyAlertActive = false;
@@ -156,18 +157,65 @@ Singleton {
             property bool hovered: false
             property int timeoutMs: 8000
 
+            // True once the underlying server notification has been closed --
+            // by us, by the app (CloseNotification), or by Quickshell itself
+            // when a non-resident notification's action is invoked. Quickshell
+            // keeps a closed Notification alive (retained) for a moment, and
+            // any further dismiss()/expire()/invoke() on it logs "Cannot close
+            // destroyed notification", so every call into rawNotif checks this.
+            property bool rawClosed: false
+
+            // A toast is animating out. `popup` stays true until the exit
+            // animation has finished so the toast is not yanked mid-motion;
+            // the toast binds its collapse to this flag and both use the same
+            // Theme.durNormal timing (0 under reduced motion).
+            property bool leaving: false
+            property bool leaveRemoves: false
+
             onPopupChanged: root.popupVersion++
 
             readonly property Timer popupTimer: Timer {
                 interval: item.timeoutMs > 0 ? item.timeoutMs : 8000
-                running: item.popup && !item.hovered && item.timeoutMs > 0
+                running: item.popup && !item.leaving && !item.hovered && item.timeoutMs > 0
+                onTriggered: item.hide()
+            }
+
+            readonly property Timer leaveTimer: Timer {
+                interval: Theme.durNormal
                 onTriggered: {
-                    item.popup = false;
+                    if (item.leaveRemoves) {
+                        item.dismiss();
+                    } else {
+                        item.popup = false;
+                        item.leaving = false;
+                    }
                 }
             }
 
+            // Animate the toast away but keep the notification in the centre.
+            function hide() {
+                if (!item.popup || item.leaving) return;
+                item.leaving = true;
+                item.leaveRemoves = false;
+                leaveTimer.restart();
+            }
+
+            // Animate the toast away (if one is showing), then remove the
+            // notification entirely.
+            function requestDismiss() {
+                if (!item.popup) {
+                    item.dismiss();
+                    return;
+                }
+                item.leaveRemoves = true;
+                if (item.leaving) return;   // already collapsing; it will now remove
+                item.leaving = true;
+                leaveTimer.restart();
+            }
+
+            // Kept for compatibility with older callers.
             function dismissPopup() {
-                item.popup = false;
+                item.hide();
             }
 
             readonly property Timer ageTimer: Timer {
@@ -197,32 +245,44 @@ Singleton {
 
             function dismiss() {
                 item.popup = false;
-                if (rawNotif) {
+                leaveTimer.stop();
+                const raw = item.rawNotif;
+                if (raw && !item.rawClosed) {
+                    // Mark first: dismiss() emits closed() synchronously.
+                    item.rawClosed = true;
                     try {
-                        rawNotif.dismiss();
+                        raw.dismiss();
                     } catch (e) {}
                 }
                 root.removeItem(item);
             }
 
             function invokeAction(identifier) {
-                if (actions) {
+                if (!item.rawClosed && actions) {
                     for (let i = 0; i < actions.length; i++) {
                         if (actions[i].identifier === identifier) {
+                            // Quickshell closes a non-resident notification
+                            // itself when one of its actions is invoked.
+                            const resident = item.rawNotif?.resident ?? false;
                             try {
                                 actions[i].invoke();
                             } catch (e) {}
+                            if (!resident) item.rawClosed = true;
                             break;
                         }
                     }
                 }
-                dismiss();
+                requestDismiss();
             }
 
             readonly property Connections _conn: Connections {
                 target: item.rawNotif
                 function onClosed() {
-                    root.removeItem(item);
+                    item.rawClosed = true;
+                    // Closed by the app or by an invoked action: let a visible
+                    // toast animate out before the entry goes away.
+                    if (item.popup) item.requestDismiss();
+                    else root.removeItem(item);
                 }
             }
         }
