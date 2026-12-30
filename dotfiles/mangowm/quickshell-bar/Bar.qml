@@ -25,32 +25,9 @@ Scope {
     required property var modelData
     readonly property var _notifInit: Notifs
 
-    // "" when collapsed, otherwise the name of the open page.
-    property string page: ""
+    // Owned by PopoutManager; this island only shows it when it is ours.
+    readonly property string page: PopoutManager.pageFor(modelData.name)
     readonly property bool expanded: page !== ""
-
-    onPageChanged: {
-        if (page !== "control" && Control.wifiPromptOpen) {
-            Control.closeWifiPrompt();
-        }
-    }
-
-    Connections {
-        target: LauncherManager
-        function onOpenChanged() { if (LauncherManager.open) root.page = ""; }
-    }
-    Connections {
-        target: OverviewManager
-        function onOpenChanged() { if (OverviewManager.open) root.page = ""; }
-    }
-    Connections {
-        target: WallpaperManager
-        function onOpenChanged() { if (WallpaperManager.open) root.page = ""; }
-    }
-    Connections {
-        target: DeadKeysManager
-        function onOpenChanged() { if (DeadKeysManager.open) root.page = ""; }
-    }
 
     PanelWindow {
         id: barWindow
@@ -105,7 +82,7 @@ Scope {
             anchors.fill: parent
             enabled: root.expanded
             acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
-            onPressed: root.page = ""
+            onPressed: PopoutManager.close()
         }
 
         Island {
@@ -113,7 +90,8 @@ Scope {
 
             monitorName: root.modelData.name
             page: root.page
-            onRequestToggle: name => root.page = root.page === name ? "" : name
+            onRequestToggle: name => PopoutManager.toggle(name, root.modelData.name)
+            onRequestClose: PopoutManager.close()
 
             anchors.horizontalCenter: parent.horizontalCenter
             y: Theme.topMargin

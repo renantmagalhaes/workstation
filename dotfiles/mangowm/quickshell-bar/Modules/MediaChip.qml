@@ -35,12 +35,6 @@ Item {
     implicitWidth: hasMedia ? row.implicitWidth + Theme.capsulePadH * 2 : Theme.islandHeight - 6
     implicitHeight: Theme.islandHeight
 
-    Behavior on implicitWidth {
-        NumberAnimation {
-            duration: Theme.durIsland
-            easing.type: Easing.OutCubic
-        }
-    }
 
     Rectangle {
         anchors.fill: parent

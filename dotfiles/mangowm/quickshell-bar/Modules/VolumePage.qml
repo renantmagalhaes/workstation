@@ -32,13 +32,8 @@ Item {
         spacing: 6
 
         // ---- Output ----------------------------------------------------------
-        Text {
-            text: "OUTPUT"
-            color: Theme.fgFaint
-            font.family: Theme.fontFamily; renderType: Text.QtRendering
-            font.pixelSize: Theme.fontSizeSmall - 2
-            font.weight: Font.DemiBold
-            font.letterSpacing: 1
+        SectionLabel {
+            text: "Output"
         }
 
         VolumeSlider {
@@ -60,21 +55,13 @@ Item {
             onSelected: node => Audio.setOutput(node)
         }
 
-        Rectangle {
+        Divider {
             width: parent.width
-            height: 1
-            color: Theme.fgFaint
-            opacity: 0.5
         }
 
         // ---- Input -----------------------------------------------------------
-        Text {
-            text: "INPUT"
-            color: Theme.fgFaint
-            font.family: Theme.fontFamily; renderType: Text.QtRendering
-            font.pixelSize: Theme.fontSizeSmall - 2
-            font.weight: Font.DemiBold
-            font.letterSpacing: 1
+        SectionLabel {
+            text: "Input"
         }
 
         VolumeSlider {
@@ -99,22 +86,13 @@ Item {
         // ---- Per-application mixer ------------------------------------------
         // Only present while something is actually producing audio, so the page
         // stays short when nothing is playing.
-        Rectangle {
+        Divider {
             width: parent.width
-            height: 1
-            color: Theme.fgFaint
-            opacity: 0.5
             visible: Audio.streams.length > 0
         }
 
-        Text {
-            text: "APPS"
-            color: Theme.fgFaint
-            font.family: Theme.fontFamily
-            renderType: Text.QtRendering
-            font.pixelSize: Theme.fontSizeSmall - 2
-            font.weight: Font.DemiBold
-            font.letterSpacing: 1
+        SectionLabel {
+            text: "Apps"
             visible: Audio.streams.length > 0
         }
 

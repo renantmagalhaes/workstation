@@ -7,149 +7,123 @@ import "Services"
 // The island: a squircle pill, plus a detached popover panel that points back
 // at whichever chip opened it.
 //
-// The panel is a separate surface with a gap and a speech-bubble tail rather
-// than an extension of the pill -- glued to the bar it read as one shapeless
-// blob, and nothing indicated which chip it belonged to.
+// Motion model
+// ------------
+// `page` is what the user asked for; `shownPage` is what the panel is actually
+// rendering. They differ only while closing: `shownPage` holds on to the old
+// page until the close animation has finished, so the panel shrinks back into
+// the same chip it came out of, with its content intact, instead of snapping
+// to the pill's centre and going blank.
 //
-// Modules that have nothing to say (no focused window, no media player, an
-// empty tray) collapse to zero width and the pill shrinks around them.
+// Open and close are a single `progress` value (0..1). While it animates the
+// panel is drawn through a lamp-style shader (shaders/genie.vert) that pours
+// it out of the chip and pulls it back in; once settled it is the plain item
+// again, so text stays crisp and nothing renders offscreen at rest. Switching page while open is a *morph*: width,
+// tail and anchor ease to the new chip while the content crossfades. Height
+// changes inside a page (a list opening) ease as long as the panel is visible.
 Item {
     id: root
 
     required property string monitorName
 
-    // "" | "calendar" | "volume" | "media" | "system" | "session". Owned by Bar,
-    // which also drives the dismiss catcher from it; the island only asks.
+    // Input, owned by PopoutManager. Never assign it from in here.
     property string page: ""
     readonly property bool expanded: page !== ""
-    readonly property bool showOsd: Audio.osdActive && !root.expanded
 
     signal requestToggle(string name)
+    signal requestClose
 
-    // Exposed so the window can mask input to exactly these two rectangles
-    // instead of their bounding box.
     readonly property Item pillItem: pill
     readonly property Item panelItem: panel
 
-    // Latched panel size: kept at the last open page's dimensions so collapsing
-    // fades the panel out at its own size instead of animating it to nothing.
-    property int panelW: Theme.calendarWidth
-    property int panelH: Theme.calendarHeight
+    // ---- Page registry -----------------------------------------------------
+    // One table instead of a switch per property. `height` is a floor: pages
+    // that report a taller implicitHeight (lists opening) grow past it.
+    readonly property var pages: ({
+        calendar: { width: Theme.calendarWidth, height: Theme.calendarHeight, component: calendarPage, slot: clockSlot },
+        volume: { width: Theme.volumePageWidth, height: Theme.volumePageHeight, component: volumePage, slot: volumeSlot },
+        media: { width: Theme.mediaPageWidth, height: Theme.mediaPageHeight, component: mediaPage, slot: mediaSlot },
+        system: { width: Theme.systemPageWidth, height: Theme.systemPageHeight, component: systemPage, slot: statusSlot },
+        control: { width: Theme.controlPageWidth, height: Theme.controlPageHeight, component: controlPage, slot: controlSlot },
+        session: { width: Theme.sessionPageWidth, height: Theme.sessionPageHeight, component: sessionPage, slot: powerSlot },
+        notifications: { width: Theme.notificationPageWidth, height: Theme.notificationPageHeight, component: notificationPage, slot: notifSlot }
+    })
 
-    readonly property Item anchorItem: anchorItemFor(page)
+    property string shownPage: ""
+    readonly property var shown: pages[shownPage] ?? null
+    readonly property bool panelVisible: shownPage !== ""
 
-    // Centre of the chip that opened the panel, in root coordinates. This has
-    // to stay a live binding rather than a value latched on open: the row
-    // relayouts underneath an open panel whenever a chip appears or goes away
-    // (media starting, tray icon arriving), which shifts every chip after it.
-    readonly property real anchorCenterX: {
-        if (!anchorItem) return pill.width / 2;
-        // mapToItem() is not reactive, so read the geometry it depends on to
-        // give this binding something to track.
-        const track = anchorItem.x + anchorItem.width + collapsedRow.x + collapsedRow.width + pill.x + pill.width;
-        return track >= 0 ? anchorItem.mapToItem(root, anchorItem.width / 2, 0).x : 0;
+    // Latched so the panel keeps its size through the close animation.
+    property real panelW: Theme.calendarWidth
+    property real panelMinH: Theme.calendarHeight
+
+    readonly property real contentHeight: Math.max(panelMinH, pageLoader.item?.implicitHeight ?? 0)
+
+    // True for the length of a page-to-page morph; gates the geometry
+    // Behaviors so the panel never visibly travels on a fresh open, and never
+    // chases the anchor while the row relayouts under an open panel.
+    property bool morphing: false
+
+    Timer {
+        id: morphTimer
+        interval: Theme.durMorph + 40
+        onTriggered: root.morphing = false
     }
-
-    // A page may report a taller natural height than its Theme entry (the audio
-    // page grows with the number of devices); the Theme value is the floor.
-    readonly property int contentHeight: Math.max(panelH, pageLoader.item?.implicitHeight ?? 0)
-
-    function pageWidthFor(name) {
-        switch (name) {
-        case "calendar":
-            return Theme.calendarWidth;
-        case "volume":
-            return Theme.volumePageWidth;
-        case "media":
-            return Theme.mediaPageWidth;
-        case "system":
-            return Theme.systemPageWidth;
-        case "control":
-            return Theme.controlPageWidth;
-        case "session":
-            return Theme.sessionPageWidth;
-        case "notifications":
-            return Theme.notificationPageWidth;
-        }
-        return Theme.calendarWidth;
-    }
-
-    function pageHeightFor(name) {
-        switch (name) {
-        case "calendar":
-            return Theme.calendarHeight;
-        case "volume":
-            return Theme.volumePageHeight;
-        case "media":
-            return Theme.mediaPageHeight;
-        case "system":
-            return Theme.systemPageHeight;
-        case "control":
-            return Theme.controlPageHeight;
-        case "session":
-            return Theme.sessionPageHeight;
-        case "notifications":
-            return Theme.notificationPageHeight;
-        }
-        return Theme.calendarHeight;
-    }
-
-    function anchorItemFor(name) {
-        switch (name) {
-        case "calendar":
-            return clockModule;
-        case "volume":
-            return volumeModule;
-        case "media":
-            return mediaChip;
-        case "system":
-            return statusChip;
-        case "control":
-            return controlButton;
-        case "session":
-            return powerButton;
-        case "notifications":
-            return notifButton;
-        }
-        return null;
-    }
-
-    // True only while swapping one open page for another. Updated a tick late,
-    // so that during the change itself it still describes the *previous* state
-    // -- which is exactly what the geometry Behaviors need in order to decide
-    // between "appear here" and "morph to here".
-    property string previousPage: ""
-    readonly property bool morphing: page !== "" && previousPage !== ""
 
     onPageChanged: {
-        if (page !== "") {
-            panelW = pageWidthFor(page);
-            panelH = pageHeightFor(page);
+        if (page === "") {
+            openAnim.stop();
+            closeAnim.start();
+            return;
         }
-        Qt.callLater(() => root.previousPage = root.page);
+
+        const entry = pages[page];
+        if (!entry) return;
+
+        closeAnim.stop();
+        if (shownPage !== "" && shownPage !== page && panel.progress > 0) {
+            morphing = true;
+            morphTimer.restart();
+        }
+        panelW = entry.width;
+        panelMinH = entry.height;
+        shownPage = page;
+        if (panel.progress < 1) openAnim.start();
     }
 
-    implicitWidth: Math.max(pill.width, panelW)
-    implicitHeight: pill.height + (expanded ? Theme.panelGap + Theme.tailHeight + contentHeight : 0)
+    // Centre of the chip that owns the panel, in island coordinates. Pure
+    // bindings on slot geometry, so it follows the row live as chips come and
+    // go -- no mapToItem() tracking tricks needed.
+    readonly property real anchorCenterX: {
+        const slot = shown?.slot;
+        if (!slot) return pill.width / 2;
+        return pill.x + collapsedRow.x + slot.x + slot.contentCenter;
+    }
+
+    implicitWidth: pill.width
+    implicitHeight: pill.height
 
     // ---- The pill ----------------------------------------------------------
     Item {
         id: pill
 
+        // 0 = normal row, 1 = volume OSD. The row's own width is followed
+        // exactly; only the swap between the two layouts is animated here.
+        property real osdMix: Audio.osdActive && !root.panelVisible ? 1 : 0
         property real heightBounce: 0
-        x: (root.width - width) / 2
-        y: 0
-        width: (root.showOsd ? osdRow.implicitWidth : collapsedRow.implicitWidth) + Theme.islandPadH * 2
-        height: Theme.islandHeight + heightBounce
-        clip: true
 
-        Behavior on width {
+        Behavior on osdMix {
             NumberAnimation {
                 duration: Theme.durIsland
-                easing.type: Easing.OutBack
-                easing.overshoot: Theme.overshoot
+                easing.type: Theme.easeIsland
             }
         }
+
+        x: 0
+        y: 0
+        width: collapsedRow.implicitWidth + (osdRow.implicitWidth - collapsedRow.implicitWidth) * osdMix + Theme.islandPadH * 2
+        height: Theme.islandHeight + heightBounce
+        clip: osdMix > 0 && osdMix < 1
 
         SequentialAnimation {
             id: pillBounceAnim
@@ -191,10 +165,10 @@ Item {
         Connections {
             target: Audio
             function onOsdActiveChanged() {
-                if (root.showOsd) pillBounceAnim.restart();
+                if (Audio.osdActive && !root.panelVisible) pillBounceAnim.restart();
             }
             function onOsdValueChanged() {
-                if (root.showOsd) pillBounceAnim.restart();
+                if (Audio.osdActive && !root.panelVisible) pillBounceAnim.restart();
             }
         }
 
@@ -236,18 +210,14 @@ Item {
             }
         }
 
-        // Dynamic Island OSD Alert (Volume/Mute HUD from Celestia OSD)
+        // Volume / mute HUD
         Row {
             id: osdRow
 
             anchors.centerIn: parent
             visible: opacity > 0
-            opacity: root.showOsd ? 1 : 0
+            opacity: pill.osdMix
             spacing: 10
-
-            Behavior on opacity {
-                NumberAnimation { duration: Theme.durSnappy }
-            }
 
             Text {
                 id: osdIconText
@@ -257,15 +227,6 @@ Item {
                 font.family: Theme.iconFamily
                 renderType: Text.QtRendering
                 font.pixelSize: Theme.iconSize + 2
-                scale: 1.0
-
-                Behavior on scale {
-                    NumberAnimation {
-                        duration: 150
-                        easing.type: Easing.OutBack
-                        easing.overshoot: 1.4
-                    }
-                }
             }
 
             Rectangle {
@@ -298,235 +259,296 @@ Item {
             }
         }
 
+        // Every chip lives in an IslandSlot, which owns its width animation,
+        // its fade and its leading separator. Row spacing is zero on purpose:
+        // the gaps live inside the slots so they animate with them.
         Row {
             id: collapsedRow
 
-            anchors.horizontalCenter: parent.horizontalCenter
+            x: Theme.islandPadH
             height: Theme.islandHeight
-            spacing: Theme.sectionSpacing
+            spacing: 0
             visible: opacity > 0
-            opacity: root.showOsd ? 0 : 1
+            opacity: 1 - pill.osdMix
 
-            Behavior on opacity {
-                NumberAnimation { duration: Theme.durSnappy }
-            }
-
-            OverviewButton {
-                id: overviewButton
-                anchors.verticalCenter: parent.verticalCenter
-                onActivated: {
-                    root.page = "";
-                    Mango.dispatch(`focusmon,${root.monitorName}`);
-                    OverviewManager.setActiveMonitor(root.monitorName);
-                    OverviewManager.toggle();
+            IslandSlot {
+                leadingGap: false
+                OverviewButton {
+                    onActivated: {
+                        root.requestClose();
+                        Mango.dispatch(`focusmon,${root.monitorName}`);
+                        OverviewManager.setActiveMonitor(root.monitorName);
+                        OverviewManager.toggle();
+                    }
                 }
             }
 
-            Workspaces {
-                monitorName: root.monitorName
-                anchors.verticalCenter: parent.verticalCenter
+            IslandSlot {
+                Workspaces {
+                    monitorName: root.monitorName
+                }
             }
 
             // Sits with the workspace dots rather than behind a separator:
             // both are about what is on this tag.
-            ScrollArrows {
-                monitorName: root.monitorName
-                anchors.verticalCenter: parent.verticalCenter
+            IslandSlot {
+                shown: scrollArrows.present
+                ScrollArrows {
+                    id: scrollArrows
+                    monitorName: root.monitorName
+                }
             }
 
-            Separator {
-                visible: windowTitle.present
+            IslandSlot {
+                shown: windowTitle.present
+                separator: true
+                WindowTitle {
+                    id: windowTitle
+                }
             }
 
-            WindowTitle {
-                id: windowTitle
-                anchors.verticalCenter: parent.verticalCenter
+            IslandSlot {
+                id: mediaSlot
+                separator: mediaChip.present
+                MediaChip {
+                    id: mediaChip
+                    active: root.page === "media"
+                    onActivated: root.requestToggle("media")
+                }
             }
 
-            Separator {
-                visible: mediaChip.present
+            IslandSlot {
+                id: clockSlot
+                separator: true
+                Clock {
+                    active: root.page === "calendar"
+                    onActivated: root.requestToggle("calendar")
+                }
             }
 
-            MediaChip {
-                id: mediaChip
-                anchors.verticalCenter: parent.verticalCenter
-                active: root.page === "media"
-                onActivated: root.requestToggle("media")
+            IslandSlot {
+                id: volumeSlot
+                separator: true
+                Volume {
+                    active: root.page === "volume"
+                    onActivated: root.requestToggle("volume")
+                }
             }
 
-            Separator {}
-
-            Clock {
-                id: clockModule
-                anchors.verticalCenter: parent.verticalCenter
-                active: root.page === "calendar"
-                onActivated: root.requestToggle("calendar")
+            IslandSlot {
+                id: statusSlot
+                StatusChip {
+                    active: root.page === "system"
+                    onActivated: root.requestToggle("system")
+                }
             }
 
-            Separator {}
-
-            Volume {
-                id: volumeModule
-                anchors.verticalCenter: parent.verticalCenter
-                active: root.page === "volume"
-                onActivated: root.requestToggle("volume")
+            IslandSlot {
+                shown: budsChip.present
+                separator: true
+                BudsChip {
+                    id: budsChip
+                }
             }
 
-            StatusChip {
-                id: statusChip
-                anchors.verticalCenter: parent.verticalCenter
-                active: root.page === "system"
-                onActivated: root.requestToggle("system")
+            IslandSlot {
+                id: notifSlot
+                NotifButton {
+                    active: root.page === "notifications"
+                    onActivated: root.requestToggle("notifications")
+                }
             }
 
-            Separator {
-                visible: budsChip.present
+            IslandSlot {
+                id: controlSlot
+                ControlButton {
+                    active: root.page === "control"
+                    onActivated: root.requestToggle("control")
+                }
             }
 
-            BudsChip {
-                id: budsChip
-                anchors.verticalCenter: parent.verticalCenter
+            IslandSlot {
+                shown: tray.hasItems
+                separator: true
+                Tray {
+                    id: tray
+                }
             }
 
-            NotifButton {
-                id: notifButton
-                anchors.verticalCenter: parent.verticalCenter
-                active: root.page === "notifications"
-                onActivated: root.requestToggle("notifications")
-            }
-
-            ControlButton {
-                id: controlButton
-                anchors.verticalCenter: parent.verticalCenter
-                active: root.page === "control"
-                onActivated: root.requestToggle("control")
-            }
-
-            Separator {
-                visible: tray.hasItems
-            }
-
-            Tray {
-                id: tray
-                anchors.verticalCenter: parent.verticalCenter
-            }
-
-            Separator {}
-
-            PowerButton {
-                id: powerButton
-                anchors.verticalCenter: parent.verticalCenter
-                active: root.page === "session"
-                onActivated: root.requestToggle("session")
+            IslandSlot {
+                id: powerSlot
+                separator: true
+                PowerButton {
+                    active: root.page === "session"
+                    onActivated: root.requestToggle("session")
+                }
             }
         }
     }
 
     // ---- The detached panel ------------------------------------------------
+    NumberAnimation {
+        id: openAnim
+        target: panel
+        property: "progress"
+        to: 1
+        duration: Theme.durPanelOpen
+        easing.type: Easing.BezierSpline
+        easing.bezierCurve: Theme.curveOpen
+    }
+
+    NumberAnimation {
+        id: closeAnim
+        target: panel
+        property: "progress"
+        to: 0
+        duration: Theme.durPanelClose
+        easing.type: Easing.BezierSpline
+        easing.bezierCurve: Theme.curveClose
+        onFinished: {
+            root.shownPage = "";
+            root.morphing = false;
+        }
+    }
+
     Item {
         id: panel
 
-        width: root.panelW
-        height: Theme.tailHeight + root.contentHeight
-        // Centre on the chip that opened it, clamped inside the pill's span.
-        x: Math.max(0, Math.min(root.width - width, root.anchorCenterX - width / 2))
-        y: pill.height + Theme.panelGap
+        // 0 = gone, 1 = fully open. Overshoots slightly past 1 on open.
+        property real progress: 0
+        // The lamp shader only runs while opening or closing.
+        readonly property bool genie: openAnim.running || closeAnim.running
 
-        visible: opacity > 0
-        opacity: root.expanded ? 1 : 0
-
-        // Pops out of its own tail rather than scaling from the panel's top
-        // centre, so it reads as emerging from the chip that opened it.
-        property real popScale: root.expanded ? 1 : 0.9
-
-        transform: Scale {
-            origin.x: root.anchorCenterX - panel.x
-            origin.y: 0
-            xScale: panel.popScale
-            yScale: panel.popScale
+        // Absolute x of the tail tip. Follows the chip directly, and eases
+        // across only while morphing between two chips.
+        property real tailAbsX: root.anchorCenterX
+        Behavior on tailAbsX {
+            enabled: root.morphing
+            NumberAnimation {
+                duration: Theme.durMorph
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: Theme.curveMorph
+            }
         }
 
-        // Geometry is only animated when morphing between two open pages.
-        // Animating it on open made the panel visibly travel across the bar
-        // from wherever it last sat; it should appear where it belongs.
+        width: root.panelW
+        height: Theme.tailHeight + root.contentHeight
+
         Behavior on width {
             enabled: root.morphing
             NumberAnimation {
-                duration: Theme.durNormal
-                easing.type: Easing.OutCubic
+                duration: Theme.durMorph
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: Theme.curveMorph
             }
         }
         Behavior on height {
-            enabled: root.morphing
+            enabled: panel.progress > 0
             NumberAnimation {
-                duration: Theme.durNormal
-                easing.type: Easing.OutCubic
-            }
-        }
-        Behavior on x {
-            enabled: root.morphing
-            NumberAnimation {
-                duration: Theme.durNormal
-                easing.type: Easing.OutCubic
-            }
-        }
-        Behavior on opacity {
-            NumberAnimation {
-                duration: Theme.durSnappy
-            }
-        }
-        Behavior on popScale {
-            NumberAnimation {
-                duration: Theme.durNormal
-                easing.type: Easing.OutBack
-                easing.overshoot: 1.3
+                duration: Theme.durMorph
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: Theme.curveMorph
             }
         }
 
-        Squircle {
+        // Centred on the tail, kept within the pill's span. A panel wider than
+        // the pill centres on it instead.
+        readonly property real minX: Math.min(0, (pill.width - width) / 2)
+        readonly property real maxX: Math.max(pill.width - width, (pill.width - width) / 2)
+        x: Math.max(minX, Math.min(maxX, tailAbsX - width / 2))
+        y: pill.height + Theme.panelGap
+
+        visible: progress > 0.001
+        // The shape change carries the motion; the fade only softens the very
+        // start of the pour and the last moment of the pull.
+        opacity: Math.max(0, Math.min(1, progress * 2.5))
+
+        // Everything the panel draws. Rendered straight to screen at rest,
+        // and through the shader below while `genie` is on.
+        Item {
+            id: panelVisual
             anchors.fill: parent
-            fillColor: Theme.islandBg
-            borderColor: Theme.islandBorder
-            borderWidth: 1
-            radius: Theme.panelRadius
-            exponent: Theme.squircleExponent
-            tailHeight: Theme.tailHeight
-            tailWidth: Theme.tailWidth
-            tailX: root.anchorCenterX - panel.x
-        }
 
-        // Catch clicks within the panel so they don't fall through to the fullscreen dismiss area
-        MouseArea {
-            anchors.fill: parent
-        }
+            Squircle {
+                anchors.fill: parent
+                fillColor: Theme.islandBg
+                borderColor: Theme.islandBorder
+                borderWidth: 1
+                radius: Theme.panelRadius
+                exponent: Theme.squircleExponent
+                tailHeight: Theme.tailHeight
+                tailWidth: Theme.tailWidth
+                tailX: panel.tailAbsX - panel.x
+            }
 
-        Loader {
-            id: pageLoader
+            // Swallow clicks inside the panel so they don't reach the dismiss area.
+            MouseArea {
+                anchors.fill: parent
+                acceptedButtons: Qt.AllButtons
+            }
 
-            y: Theme.tailHeight
-            width: parent.width
-            height: root.contentHeight
+            // The body clips, so while the panel eases to a new size the content
+            // is revealed or trimmed at the edges rather than reflowed every frame.
+            Item {
+                y: Theme.tailHeight
+                width: parent.width
+                height: parent.height - Theme.tailHeight
+                clip: true
 
-            active: root.expanded
-            sourceComponent: {
-                switch (root.page) {
-                case "calendar":
-                    return calendarPage;
-                case "volume":
-                    return volumePage;
-                case "media":
-                    return mediaPage;
-                case "system":
-                    return systemPage;
-                case "control":
-                    return controlPage;
-                case "session":
-                    return sessionPage;
-                case "notifications":
-                    return notificationPage;
+                Loader {
+                    id: pageLoader
+
+                    width: root.panelW
+                    height: root.contentHeight
+                    active: root.panelVisible
+                    sourceComponent: root.shown?.component ?? null
+
+                    onLoaded: {
+                        if (root.morphing) contentFade.restart();
+                        else opacity = 1;
+                    }
+
+                    NumberAnimation {
+                        id: contentFade
+                        target: pageLoader
+                        property: "opacity"
+                        from: 0
+                        to: 1
+                        duration: Theme.durNormal
+                        easing.type: Easing.OutQuad
+                    }
                 }
-                return null;
             }
+        }
+
+        ShaderEffectSource {
+            id: panelTexture
+
+            sourceItem: panel.genie ? panelVisual : null
+            hideSource: panel.genie
+            live: panel.genie
+            visible: false
+            smooth: true
+        }
+
+        ShaderEffect {
+            anchors.fill: parent
+            visible: panel.genie
+            blending: true
+            mesh: GridMesh {
+                resolution: Qt.size(1, 64)
+            }
+
+            property variant source: panelTexture
+            property real progress: panel.progress
+            property real anchorX: panel.tailAbsX - panel.x
+            property real mouth: Math.min(width, Math.max(Theme.genieMinMouth, root.shown?.slot?.itemWidth ?? 0))
+            property real lag: Theme.genieLag
+            property real itemW: width
+            property real itemH: height
+
+            vertexShader: Qt.resolvedUrl("shaders/genie.vert.qsb")
+            fragmentShader: Qt.resolvedUrl("shaders/genie.frag.qsb")
         }
 
         Component {

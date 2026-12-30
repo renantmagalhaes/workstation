@@ -16,14 +16,7 @@ Item {
 
     implicitWidth: present ? row.implicitWidth + Theme.capsulePadH * 2 : 0
     implicitHeight: Theme.islandHeight
-    visible: present
 
-    Behavior on implicitWidth {
-        NumberAnimation {
-            duration: Theme.durIsland
-            easing.type: Easing.OutCubic
-        }
-    }
 
     Rectangle {
         anchors.fill: parent

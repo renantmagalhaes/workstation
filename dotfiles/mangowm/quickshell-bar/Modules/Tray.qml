@@ -12,7 +12,6 @@ Item {
 
     implicitWidth: hasItems ? row.implicitWidth + Theme.capsulePadH : 0
     implicitHeight: Theme.islandHeight
-    visible: hasItems
 
     // StatusNotifierItem icons arrive in several shapes: a plain icon name, an
     // absolute path, or KDE's "name?path=/dir" form that has to be rebuilt into
@@ -33,12 +32,6 @@ Item {
         return icon;
     }
 
-    Behavior on implicitWidth {
-        NumberAnimation {
-            duration: Theme.durIsland
-            easing.type: Easing.OutCubic
-        }
-    }
 
     QsMenuAnchor {
         id: trayMenu

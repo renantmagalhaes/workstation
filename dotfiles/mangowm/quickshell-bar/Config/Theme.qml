@@ -84,7 +84,7 @@ Singleton {
     // opened it, so it reads as a popover rather than part of the bar.
     readonly property int panelGap: 8
     readonly property int tailHeight: 8
-    readonly property int tailWidth: 20
+    readonly property int tailWidth: 24
 
     readonly property int calendarWidth: 316
     readonly property int calendarHeight: 340
@@ -98,7 +98,7 @@ Singleton {
     readonly property int systemPageHeight: 252
     readonly property int controlPageWidth: 384
     // Floor only -- the page reports its own height as lists open.
-    readonly property int controlPageHeight: 180
+    readonly property int controlPageHeight: 100
     readonly property int sessionPageWidth: 286
     readonly property int sessionPageHeight: 86
     readonly property int notificationPageWidth: 380
@@ -116,10 +116,41 @@ Singleton {
     readonly property int iconSize: 14
 
     // ---- Motion ------------------------------------------------------------
-    // The island's width animation is the signature effect: a soft overshoot so
-    // it feels like it is stretching rather than snapping.
-    readonly property int durSnappy: 180
-    readonly property int durNormal: 280
-    readonly property int durIsland: 420
-    readonly property real overshoot: 1.15
+    // One vocabulary for every animation in the bar. Entering motion decelerates
+    // (Out*) and leaving motion accelerates (In*). Using a decelerating curve
+    // to dismiss something, or overshooting on the way out, is most of what
+    // makes UI motion feel "off".
+    readonly property int durSnappy: 160     // hovers, colours, small fades
+    readonly property int durNormal: 260     // in-place resizes and morphs
+    readonly property int durIsland: 380     // pill width changes
+
+    readonly property int durPanelOpen: 520
+    readonly property int durPanelClose: 280
+    readonly property int durMorph: 400
+
+    // Pill width: a long, soft deceleration. It used to overshoot, which made
+    // the pill wobble every time the window title changed length.
+    readonly property int easeIsland: Easing.OutQuint
+
+    // Cubic-bezier curves, used as
+    //   easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.curveX
+    // Open: a brisk but not abrupt start (initial slope ~3, so the first
+    // frames don't jump), a ~2% overshoot and a long, soft settle.
+    readonly property var curveOpen: [0.3, 0.9, 0.35, 1.05, 1.0, 1.0]
+    // Small press feedback keeps the old, springier curve -- it's tiny and
+    // short enough that the snap reads as tactile.
+    readonly property var curveSpring: [0.22, 1.18, 0.36, 1.0, 1.0, 1.0]
+    // Close: an accelerating pull, starting gently enough to read as
+    // deliberate and finishing fast into the chip.
+    readonly property var curveClose: [0.3, 0.0, 0.8, 0.15, 1.0, 1.0]
+    // Morphs (switching page, a list opening inside a page): emphasised
+    // deceleration -- most of the travel happens in the first third.
+    readonly property var curveMorph: [0.05, 0.7, 0.1, 1.0, 1.0, 1.0]
+
+    // The lamp effect: how far the bottom of the panel leads the top as it
+    // pours out of the chip (0 = a plain vertical grow, ~0.7 = very liquid).
+    readonly property real genieLag: 0.55
+    // Mouth never narrower than this, so it reads as pouring from the chip
+    // rather than squeezing through a pinhole.
+    readonly property int genieMinMouth: 44
 }

@@ -107,14 +107,7 @@ Item {
 
     implicitWidth: present ? (showActions ? activeWidth : restWidth) : 0
     implicitHeight: Theme.islandHeight
-    visible: present
 
-    Behavior on implicitWidth {
-        NumberAnimation {
-            duration: Theme.durNormal
-            easing.type: Easing.OutCubic
-        }
-    }
 
     // HoverHandler rather than a MouseArea: it keeps reporting hovered while
     // the pointer is over the action buttons, so they don't flicker away as

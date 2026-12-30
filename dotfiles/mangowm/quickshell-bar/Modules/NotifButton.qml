@@ -1,87 +1,49 @@
 import QtQuick
 import "../Config"
 import "../Services"
+import "../Widgets"
 
-// Notification button in the Dynamic Island.
-// Left-click opens/closes the Notification Center popover.
-// Right-click toggles do-not-disturb, middle-click dismisses all notifications.
-Item {
+// Left-click opens the notification centre, right-click toggles
+// do-not-disturb, middle-click dismisses everything.
+BarButton {
     id: root
 
-    property bool active: false
-    signal activated
+    glyph: Notifs.icon
+    idleColor: Notifs.dnd ? Theme.fgFaint : Theme.fg
+    acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
 
-    implicitWidth: Theme.islandHeight - 6
-    implicitHeight: Theme.islandHeight
-
-    Rectangle {
-        anchors.fill: parent
-        anchors.topMargin: 3
-        anchors.bottomMargin: 3
-        radius: Theme.chipRadius
-        color: root.active ? Theme.pressed : mouse.containsMouse ? Theme.hover : "transparent"
-
-        Behavior on color {
-            ColorAnimation {
-                duration: Theme.durSnappy
-            }
-        }
-    }
-
-    Text {
-        id: bell
-
-        anchors.centerIn: parent
-        text: Notifs.icon
-        color: root.active || mouse.containsMouse ? Theme.fg : Notifs.dnd ? Theme.fgFaint : Theme.fg
-        font.family: Theme.iconFamily; renderType: Text.QtRendering
-        font.pixelSize: Theme.iconSize
-
-        Behavior on color {
-            ColorAnimation {
-                duration: Theme.durSnappy
-            }
-        }
+    onClicked: button => {
+        if (button === Qt.RightButton) Notifs.toggleDnd();
+        else if (button === Qt.MiddleButton) Notifs.dismissAll();
     }
 
     Rectangle {
-        anchors.right: bell.right
-        anchors.top: bell.top
-        anchors.rightMargin: -4
-        anchors.topMargin: -2
+        x: root.glyphItem.x + root.glyphItem.width - width / 2 + 1
+        y: root.glyphItem.y - 2
         width: Math.max(12, badge.implicitWidth + 5)
         height: 12
         radius: 6
         color: Theme.urgent
-        visible: Notifs.count > 0
+        scale: Notifs.count > 0 ? 1 : 0
+        visible: scale > 0
+
+        Behavior on scale {
+            NumberAnimation {
+                duration: Theme.durSnappy
+                easing.type: Easing.OutBack
+            }
+        }
 
         Text {
             id: badge
 
             anchors.centerIn: parent
             text: Notifs.count > 9 ? "9+" : Notifs.count
-            color: Theme.onAccent
-            font.family: Theme.fontFamily; renderType: Text.QtRendering
+            color: Theme.foregroundFor(Theme.urgent)
+            font.family: Theme.fontFamily
+            renderType: Text.QtRendering
             font.pixelSize: 8
             font.weight: Font.Bold
-        }
-    }
-
-    MouseArea {
-        id: mouse
-
-        anchors.fill: parent
-        hoverEnabled: true
-        cursorShape: Qt.PointingHandCursor
-        acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
-
-        onClicked: event => {
-            if (event.button === Qt.RightButton)
-                Notifs.toggleDnd();
-            else if (event.button === Qt.MiddleButton)
-                Notifs.dismissAll();
-            else
-                root.activated();
         }
     }
 }

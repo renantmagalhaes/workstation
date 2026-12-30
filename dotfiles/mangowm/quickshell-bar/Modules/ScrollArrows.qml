@@ -15,14 +15,7 @@ Item {
 
     implicitWidth: present ? row.implicitWidth + 4 : 0
     implicitHeight: Theme.islandHeight
-    visible: present
 
-    Behavior on implicitWidth {
-        NumberAnimation {
-            duration: Theme.durIsland
-            easing.type: Easing.OutCubic
-        }
-    }
 
     Row {
         id: row

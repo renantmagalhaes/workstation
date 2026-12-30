@@ -1,9 +1,11 @@
 import QtQuick
 import "../Config"
 
-// A quick-toggle tile with two hit zones: the icon square flips the thing on or
-// off, the rest of the tile opens its detail list. When there is no detail list
-// the whole tile just toggles.
+// A quick-settings tile.
+//
+// The body toggles. Tiles with more to show get a visible chevron zone on the
+// right that drills into their detail view -- the old tile hid that split
+// behind an invisible "icon toggles, the rest expands" rule.
 Item {
     id: root
 
@@ -13,18 +15,24 @@ Item {
     property bool checked: false
     property bool available: true
     property bool expandable: false
-    property bool expanded: false
+    // false: the tile has nothing to switch, and the whole of it opens the
+    // detail view instead.
+    property bool toggleable: true
 
     signal toggled
     signal activated
 
-    implicitHeight: 46
+    implicitHeight: 52
     opacity: available ? 1 : 0.4
 
     Rectangle {
         anchors.fill: parent
-        radius: Theme.chipRadius + 2
-        color: root.expanded ? Theme.pressed : area.containsMouse ? Theme.hover : Theme.tint
+        radius: Theme.chipRadius + 4
+        color: root.checked
+            ? Qt.alpha(Theme.accent, body.containsMouse ? 0.26 : 0.18)
+            : body.containsMouse ? Theme.hover : Theme.tint
+        border.width: 1
+        border.color: root.checked ? Qt.alpha(Theme.accent, 0.35) : "transparent"
 
         Behavior on color {
             ColorAnimation {
@@ -34,14 +42,14 @@ Item {
     }
 
     Rectangle {
-        id: iconZone
+        id: iconBadge
 
         anchors.left: parent.left
-        anchors.leftMargin: 5
+        anchors.leftMargin: 8
         anchors.verticalCenter: parent.verticalCenter
-        width: 32
-        height: 32
-        radius: Theme.chipRadius
+        width: 34
+        height: 34
+        radius: 17
         color: root.checked ? Theme.accent : Theme.hover
 
         Behavior on color {
@@ -56,7 +64,7 @@ Item {
             color: root.checked ? Theme.onAccent : Theme.fgDim
             font.family: Theme.iconFamily
             renderType: Text.QtRendering
-            font.pixelSize: Theme.iconSize
+            font.pixelSize: Theme.iconSize + 1
 
             Behavior on color {
                 ColorAnimation {
@@ -67,10 +75,10 @@ Item {
     }
 
     Column {
-        anchors.left: iconZone.right
-        anchors.leftMargin: 8
-        anchors.right: parent.right
-        anchors.rightMargin: 8
+        anchors.left: iconBadge.right
+        anchors.leftMargin: 9
+        anchors.right: root.expandable ? chevron.left : parent.right
+        anchors.rightMargin: 6
         anchors.verticalCenter: parent.verticalCenter
         spacing: 1
 
@@ -81,36 +89,82 @@ Item {
             color: Theme.fg
             font.family: Theme.fontFamily
             renderType: Text.QtRendering
-            font.pixelSize: Theme.fontSizeSmall
-            font.weight: Font.Medium
+            font.pixelSize: Theme.fontSizeSmall + 1
+            font.weight: Font.DemiBold
         }
 
         Text {
             width: parent.width
             elide: Text.ElideRight
             text: root.detail
-            color: Theme.fgFaint
+            color: root.checked ? Theme.fgDim : Theme.fgFaint
             font.family: Theme.fontFamily
             renderType: Text.QtRendering
-            font.pixelSize: Theme.fontSizeSmall - 2
+            font.pixelSize: Theme.fontSizeSmall - 1
             visible: text !== ""
         }
     }
 
     MouseArea {
-        id: area
+        id: body
 
         anchors.fill: parent
+        anchors.rightMargin: root.expandable && root.toggleable ? chevron.width : 0
         hoverEnabled: true
         enabled: root.available
         cursorShape: Qt.PointingHandCursor
+        onClicked: root.toggleable ? root.toggled() : root.activated()
+    }
 
-        onClicked: event => {
-            // The icon square is the on/off switch; everywhere else opens the
-            // list. Without a list, any click toggles.
-            const onIcon = event.x >= iconZone.x && event.x <= iconZone.x + iconZone.width;
-            if (!root.expandable || onIcon) root.toggled();
-            else root.activated();
+    Item {
+        id: chevron
+
+        visible: root.expandable
+        anchors.right: parent.right
+        anchors.top: parent.top
+        anchors.bottom: parent.bottom
+        width: 30
+
+        Rectangle {
+            visible: root.toggleable
+            anchors.left: parent.left
+            anchors.verticalCenter: parent.verticalCenter
+            width: 1
+            height: parent.height - 22
+            color: Qt.alpha(Theme.fg, 0.10)
+        }
+
+        Rectangle {
+            anchors.fill: parent
+            anchors.margins: 4
+            anchors.leftMargin: 3
+            radius: Theme.chipRadius
+            color: chevArea.containsMouse && root.toggleable ? Theme.hover : "transparent"
+
+            Behavior on color {
+                ColorAnimation {
+                    duration: Theme.durSnappy
+                }
+            }
+        }
+
+        Text {
+            anchors.centerIn: parent
+            text: "󰅂"
+            color: chevArea.containsMouse || (!root.toggleable && body.containsMouse) ? Theme.fg : Theme.fgDim
+            font.family: Theme.iconFamily
+            renderType: Text.QtRendering
+            font.pixelSize: Theme.iconSize
+        }
+
+        MouseArea {
+            id: chevArea
+
+            anchors.fill: parent
+            hoverEnabled: true
+            enabled: root.available
+            cursorShape: Qt.PointingHandCursor
+            onClicked: root.activated()
         }
     }
 }

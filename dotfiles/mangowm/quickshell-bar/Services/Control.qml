@@ -36,6 +36,11 @@ Singleton {
     property string profile: ""
 
     property var wifiNetworks: []
+    // Set by the control centre while its Wi-Fi list is on screen. Scans only
+    // run then -- nothing else reads the list, so there is no point waking
+    // nmcli every few seconds in the background.
+    property bool wifiListVisible: false
+    onWifiListVisibleChanged: if (wifiListVisible && wifiRadio) scanWifi()
     // A scan takes a few seconds; without this the list reads
     // "No networks found" while it is still working.
     property bool scanning: false
@@ -60,15 +65,6 @@ Singleton {
     readonly property bool wifiConnected: wifiSsid !== ""
     readonly property var btConnectedDevices: (btDevices ?? []).filter(d => d.connected)
 
-    readonly property string networkSummary: {
-        if (ethConnected) {
-            return ethSpeedText !== "" ? `${ethDevice} · ${ethSpeedText}` : ethDevice;
-        }
-        if (wifiConnected) return wifiSsid;
-        if (ethCarrier) return `${ethDevice} · cable plugged`;
-        if (!wifiRadio) return "off";
-        return "disconnected";
-    }
 
     readonly property string btSummary: {
         if (!btPowered) return "off";
@@ -82,15 +78,11 @@ Singleton {
 
     onWifiRadioChanged: {
         if (wifiRadio) {
-            scanWifi();
+            if (wifiListVisible) scanWifi();
         } else {
             wifiNetworks = [];
             closeWifiPrompt();
         }
-    }
-
-    Component.onCompleted: {
-        scanWifi();
     }
 
     function toggleEth(device) {
@@ -255,7 +247,7 @@ Singleton {
         onTriggered: {
             probe.running = false;
             probe.running = true;
-            if (root.wifiRadio && !root.scanning) {
+            if (root.wifiListVisible && root.wifiRadio && !root.scanning) {
                 root.scanWifi();
             }
         }
@@ -293,7 +285,7 @@ Singleton {
                 root.btDevices = parsed.bt?.devices ?? [];
                 root.profile = parsed.profile ?? "";
 
-                if (root.wifiRadio && (root.wifiNetworks.length === 0 || root.wifiNetworks === null) && !root.scanning) {
+                if (root.wifiListVisible && root.wifiRadio && (root.wifiNetworks?.length ?? 0) === 0 && !root.scanning) {
                     root.scanWifi();
                 }
             }
@@ -336,7 +328,7 @@ Singleton {
             probe.running = false;
             probe.running = true;
             root._pollCount++;
-            if (root._pollCount % 3 === 0 && root.wifiRadio && !root.scanning) {
+            if (root._pollCount % 3 === 0 && root.wifiListVisible && root.wifiRadio && !root.scanning) {
                 root.scanWifi();
             }
         }

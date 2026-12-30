@@ -11,6 +11,8 @@ Item {
     property string badge: ""
     property string rightIcon: ""
     property bool busy: false
+    // false: a status line, not a button.
+    property bool interactive: true
 
     signal activated
 
@@ -19,7 +21,7 @@ Item {
     Rectangle {
         anchors.fill: parent
         radius: Theme.chipRadius
-        color: root.selected ? Theme.pressed : area.containsMouse ? Theme.hover : "transparent"
+        color: root.selected ? Theme.pressed : area.containsMouse && root.interactive ? Theme.hover : "transparent"
 
         Behavior on color {
             ColorAnimation {
@@ -86,6 +88,7 @@ Item {
         id: area
 
         anchors.fill: parent
+        enabled: root.interactive
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
         onClicked: root.activated()

@@ -2,17 +2,21 @@ import QtQuick
 import QtQuick.Shapes
 
 // A squircle: a rectangle whose corners are superellipse quadrants rather than
-// circular arcs, giving the continuous-curvature corner Apple uses. Qt has no
-// native squircle (Rectangle only does circular `radius`), so the outline is
-// generated as a polyline and filled by QtQuick.Shapes.
+// circular arcs, giving the continuous-curvature corner Apple uses.
+//
+// Each corner is a single cubic Bézier whose handle length is fitted so the
+// curve passes through the superellipse's 45° point. That is visually
+// indistinguishable from the true curve at bar sizes, and -- unlike the old
+// 80-point JS polyline -- it is a handful of plain bindings: nothing is rebuilt
+// in script while the pill or panel animates, and the CurveRenderer draws the
+// cubics directly on the GPU.
 //
 // `exponent` controls the corner: 2 is exactly a circular round-rect, higher
-// values push the curve outward toward the corner, reading as "between a square
-// and a rounded corner". 4 is the usual squircle.
+// values push the curve toward the corner. 4 is the usual squircle.
 //
-// Optionally grows a speech-bubble tail out of the top edge, so a detached
-// panel can point back at the thing that opened it. When `tailHeight > 0` the
-// body starts at y = tailHeight and the tail occupies the strip above it.
+// Optionally grows a popover tail out of the top edge. When `tailHeight > 0`
+// the body starts at y = tailHeight and the tail occupies the strip above it.
+// The tail flares into the edge with concave fillets and ends in a rounded tip.
 Item {
     id: root
 
@@ -21,72 +25,27 @@ Item {
     property real borderWidth: 0
     property real radius: 16
     property real exponent: 4
-    // Points per corner. 16 is indistinguishable from a curve at bar sizes.
-    property int segments: 16
 
     property real tailHeight: 0
-    property real tailWidth: 18
+    property real tailWidth: 22
     property real tailX: width / 2
 
-    readonly property var outline: buildOutline()
+    // ---- Derived geometry ----------------------------------------------------
+    readonly property real _top: Math.max(0, tailHeight)
+    readonly property real _r: Math.max(0, Math.min(radius, width / 2, (height - _top) / 2))
+    // Handle length as a fraction of r: (8/3)(2^(-1/n) - 1/2). n = 2 gives the
+    // familiar 0.5523 circle constant; n = 4 gives ~0.909.
+    readonly property real _k: (8 / 3) * (Math.pow(2, -1 / Math.max(2, exponent)) - 0.5)
+    readonly property real _h: _r * (1 - _k)   // distance of each handle from the corner
 
-    function buildOutline() {
-        const w = width;
-        const h = height;
-        const top = Math.max(0, tailHeight);
-        const bodyHeight = h - top;
-        if (w <= 0 || bodyHeight <= 0) return [];
-
-        const r = Math.max(0, Math.min(radius, Math.min(w, bodyHeight) / 2));
-        const n = Math.max(2, exponent);
-        const segs = Math.max(4, segments);
-        const points = [];
-
-        // One superellipse quadrant. (cx, cy) is the centre of curvature and
-        // (sx, sy) points from it toward the corner; the curve runs between the
-        // two edge tangent points, bulging toward that corner.
-        function quadrant(cx, cy, sx, sy, reverse) {
-            for (let i = 0; i <= segs; i++) {
-                const step = reverse ? segs - i : i;
-                const t = (step / segs) * (Math.PI / 2);
-                const x = r * Math.pow(Math.cos(t), 2 / n);
-                const y = r * Math.pow(Math.sin(t), 2 / n);
-                points.push(Qt.point(cx + sx * x, cy + sy * y));
-            }
-        }
-
-        // Clockwise from the left edge. Straight sections are implied by the
-        // polyline joining consecutive quadrant endpoints.
-        quadrant(r, top + r, -1, -1, false);          // top-left
-
-        if (top > 0 && tailWidth > 0) {
-            const half = tailWidth / 2;
-            // Keep the tail clear of the corners even if the anchor sits at the
-            // very edge of the panel.
-            const cx = Math.max(r + half, Math.min(w - r - half, tailX));
-            const steps = 12;
-            for (let i = 0; i <= steps; i++) {
-                const t = i / steps;
-                // Quadratic with the control point mirrored above the edge, so
-                // x advances linearly while y traces top*(1-2t)^2 -- a smooth
-                // tail whose tip just touches y = 0.
-                points.push(Qt.point(cx - half + tailWidth * t, top * Math.pow(1 - 2 * t, 2)));
-            }
-        }
-
-        quadrant(w - r, top + r, 1, -1, true);        // top-right
-        quadrant(w - r, h - r, 1, 1, false);          // bottom-right
-        quadrant(r, h - r, -1, 1, true);              // bottom-left
-
-        // Close the outline so the stroke joins cleanly.
-        points.push(points[0]);
-        return points;
-    }
+    readonly property bool _hasTail: _top > 0 && tailWidth > 0
+    readonly property real _half: _hasTail ? tailWidth / 2 : 0
+    readonly property real _tx: Math.max(_r + _half, Math.min(width - _r - _half, tailX))
+    readonly property real _tipY: _hasTail ? 0 : _top
 
     Shape {
         anchors.fill: parent
         preferredRendererType: Shape.CurveRenderer
-        asynchronous: false
 
         ShapePath {
             fillColor: root.fillColor
@@ -94,9 +53,54 @@ Item {
             strokeWidth: root.borderWidth
             joinStyle: ShapePath.RoundJoin
 
-            PathPolyline {
-                path: root.outline
+            startX: 0
+            startY: root._top + root._r
+
+            // top-left
+            PathCubic {
+                x: root._r; y: root._top
+                control1X: 0; control1Y: root._top + root._h
+                control2X: root._h; control2Y: root._top
             }
+
+            // tail (degenerates to points on the edge when there is none)
+            PathLine { x: root._tx - root._half; y: root._top }
+            PathCubic {
+                x: root._tx; y: root._tipY
+                control1X: root._tx - root._half * 0.45; control1Y: root._top
+                control2X: root._tx - root._half * 0.30; control2Y: root._tipY
+            }
+            PathCubic {
+                x: root._tx + root._half; y: root._top
+                control1X: root._tx + root._half * 0.30; control1Y: root._tipY
+                control2X: root._tx + root._half * 0.45; control2Y: root._top
+            }
+
+            // top-right
+            PathLine { x: root.width - root._r; y: root._top }
+            PathCubic {
+                x: root.width; y: root._top + root._r
+                control1X: root.width - root._h; control1Y: root._top
+                control2X: root.width; control2Y: root._top + root._h
+            }
+
+            // bottom-right
+            PathLine { x: root.width; y: root.height - root._r }
+            PathCubic {
+                x: root.width - root._r; y: root.height
+                control1X: root.width; control1Y: root.height - root._h
+                control2X: root.width - root._h; control2Y: root.height
+            }
+
+            // bottom-left
+            PathLine { x: root._r; y: root.height }
+            PathCubic {
+                x: 0; y: root.height - root._r
+                control1X: root._h; control1Y: root.height
+                control2X: 0; control2Y: root.height - root._h
+            }
+
+            PathLine { x: 0; y: root._top + root._r }
         }
     }
 }
