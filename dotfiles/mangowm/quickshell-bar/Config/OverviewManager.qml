@@ -135,7 +135,13 @@ Singleton {
         }
     }
 
+    // Emitted just before an open overview closes, while clients, monitors
+    // and the search query are still intact (lets views snapshot them for
+    // their exit animation).
+    signal aboutToClose()
+
     function closeOverview(): void {
+        if (root.open) root.aboutToClose();
         root.open = false;
         root.searchQuery = "";
         root.allClients = [];

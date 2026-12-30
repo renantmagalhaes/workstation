@@ -1,5 +1,6 @@
 import QtQuick
 import "../Config"
+import "../Widgets"
 import "../Services"
 
 // Low-bud warning. Stays collapsed to zero width until a bud drops under 10%,
@@ -9,7 +10,7 @@ import "../Services"
 // It names the side rather than showing a single number: the buds discharge
 // independently (one can sit in the case while the other is worn), so "R 8%"
 // tells you which one to swap out and a combined figure does not.
-Item {
+ChipBase {
     id: root
 
     readonly property bool present: InzoneBuds.low
@@ -18,19 +19,6 @@ Item {
     implicitHeight: Theme.islandHeight
 
 
-    Rectangle {
-        anchors.fill: parent
-        anchors.topMargin: 3
-        anchors.bottomMargin: 3
-        radius: Theme.chipRadius
-        color: mouse.containsMouse ? Theme.hover : "transparent"
-
-        Behavior on color {
-            ColorAnimation {
-                duration: Theme.durSnappy
-            }
-        }
-    }
 
     Row {
         id: row
@@ -79,12 +67,5 @@ Item {
         }
     }
 
-    MouseArea {
-        id: mouse
-
-        anchors.fill: parent
-        hoverEnabled: true
-        cursorShape: Qt.PointingHandCursor
-        onClicked: InzoneBuds.notifyLevels()
-    }
+    onActivated: InzoneBuds.notifyLevels()
 }

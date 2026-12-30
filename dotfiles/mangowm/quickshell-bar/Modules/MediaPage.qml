@@ -11,6 +11,10 @@ Item {
 
     implicitHeight: column.implicitHeight + Theme.panelPad * 2
 
+    // The elapsed time and seek bar only tick while someone is watching them.
+    Component.onCompleted: Media.positionWatchers++
+    Component.onDestruction: Media.positionWatchers = Math.max(0, Media.positionWatchers - 1)
+
     Column {
         id: column
 

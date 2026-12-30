@@ -15,6 +15,7 @@ Singleton {
 
     property string theme: "obsidian"
     property bool blur: false
+    property bool reduceMotion: false
 
     // Nothing is written before the first load completes, otherwise the
     // defaults would overwrite a real file during startup.
@@ -29,6 +30,7 @@ Singleton {
             const data = JSON.parse(raw);
             if (typeof data.theme === "string") root.theme = data.theme;
             root.blur = data.blur === true;
+            root.reduceMotion = data.reduceMotion === true;
         } catch (e) {}
         applying = false;
         loaded = true;
@@ -38,12 +40,14 @@ Singleton {
         if (!loaded || applying) return;
         file.setText(JSON.stringify({
             theme: root.theme,
-            blur: root.blur
+            blur: root.blur,
+            reduceMotion: root.reduceMotion
         }, null, 2) + "\n");
     }
 
     onThemeChanged: save()
     onBlurChanged: save()
+    onReduceMotionChanged: save()
 
     FileView {
         id: file

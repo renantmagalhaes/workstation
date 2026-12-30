@@ -14,7 +14,12 @@ PanelWindow {
     anchors { top: true; bottom: true; left: true; right: true }
     exclusionMode: ExclusionMode.Ignore
     color: "transparent"
-    visible: LauncherManager.open
+    // Stay mapped until the exit animation has finished; input passes
+    // through while closing so the fading card never eats a click.
+    visible: LauncherManager.open || cardContainer.opacity > 0
+    mask: LauncherManager.open ? null : passThrough
+
+    Region { id: passThrough }
 
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "quickshell-launcher"
@@ -28,6 +33,7 @@ PanelWindow {
     // and applied directly under the launcher card, leaving surrounding desktop windows crisp.
     MouseArea {
         anchors.fill: parent
+        enabled: LauncherManager.open
         onClicked: LauncherManager.closeLauncher()
     }
 
@@ -40,22 +46,25 @@ PanelWindow {
         height: panel.implicitHeight
         visible: win.isTargetMonitor
 
-        // Spring entrance / soft exit animation
-        scale: LauncherManager.open ? 1.0 : 0.95
-        opacity: LauncherManager.open ? 1.0 : 0.0
+        // Entrance: scale up from 95 % with a slight overshoot while fading in.
+        // Exit: quicker, accelerating shrink + fade back to the same spot.
+        readonly property bool shown: LauncherManager.open
+        scale: shown ? 1.0 : 0.95
+        opacity: shown ? 1.0 : 0.0
 
         Behavior on scale {
             NumberAnimation {
-                duration: LauncherManager.open ? 240 : 160
-                easing.type: LauncherManager.open ? Easing.OutBack : Easing.OutQuad
-                easing.overshoot: 1.08
+                duration: cardContainer.shown ? Theme.durSlow : Theme.durSnappy
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: cardContainer.shown ? Theme.curveOpen : Theme.curveClose
             }
         }
 
         Behavior on opacity {
             NumberAnimation {
-                duration: LauncherManager.open ? 180 : 140
-                easing.type: Easing.OutCubic
+                duration: cardContainer.shown ? Theme.durNormal : Theme.durSnappy
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: cardContainer.shown ? Theme.curveMorph : Theme.curveClose
             }
         }
 

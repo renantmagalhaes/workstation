@@ -45,8 +45,9 @@ Singleton {
     }
 
     function closePicker(): void {
+        // selectedKey is reset by openPicker(), so the card keeps showing the
+        // chosen key while it fades out.
         root.open = false;
-        root.selectedKey = "";
     }
 
     function chooseKey(key: string): void {

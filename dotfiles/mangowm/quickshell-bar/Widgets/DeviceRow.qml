@@ -1,7 +1,9 @@
 import QtQuick
 import "../Config"
 
-// One selectable audio device.
+// One row in a device/network list: status mark, label, badge, and optional
+// action buttons (children) that appear on hover -- or always, while
+// `actionsPinned` is set.
 Item {
     id: root
 
@@ -13,6 +15,14 @@ Item {
     property bool busy: false
     // false: a status line, not a button.
     property bool interactive: true
+    property bool actionsPinned: false
+
+    // Passive, so it stays true while the pointer is over an action button
+    // (whose own MouseArea takes the hover from the row's).
+    readonly property bool hovered: hoverWatch.hovered
+    readonly property bool showActions: actionRow.children.length > 0 && (hovered || actionsPinned)
+
+    default property alias actions: actionRow.data
 
     signal activated
 
@@ -21,7 +31,7 @@ Item {
     Rectangle {
         anchors.fill: parent
         radius: Theme.chipRadius
-        color: root.selected ? Theme.pressed : area.containsMouse && root.interactive ? Theme.hover : "transparent"
+        color: root.selected ? Theme.pressed : root.hovered && root.interactive ? Theme.hover : "transparent"
 
         Behavior on color {
             ColorAnimation {
@@ -56,11 +66,15 @@ Item {
         font.weight: root.selected ? Font.DemiBold : Font.Normal
     }
 
+    HoverHandler {
+        id: hoverWatch
+    }
+
     Row {
         id: rightMeta
 
-        anchors.right: parent.right
-        anchors.rightMargin: 8
+        anchors.right: root.showActions ? actionRow.left : parent.right
+        anchors.rightMargin: root.showActions ? 6 : 8
         anchors.verticalCenter: parent.verticalCenter
         spacing: 6
 
@@ -92,5 +106,16 @@ Item {
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
         onClicked: root.activated()
+    }
+
+    // Above the row's MouseArea so the buttons take their own clicks.
+    Row {
+        id: actionRow
+
+        anchors.right: parent.right
+        anchors.rightMargin: 3
+        anchors.verticalCenter: parent.verticalCenter
+        spacing: 2
+        visible: root.showActions
     }
 }

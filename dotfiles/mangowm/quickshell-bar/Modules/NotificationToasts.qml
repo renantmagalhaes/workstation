@@ -35,47 +35,55 @@ PanelWindow {
     Column {
         id: toastCol
         width: parent.width
-        spacing: 8
+        // The gap lives inside each toast's height (toastGap) so it grows and
+        // collapses with the toast instead of popping at the ends.
+        spacing: 0
+        readonly property int toastGap: 8
 
         Repeater {
-            model: Notifs.popups
+            // ScriptModel diffs the array by identity, so existing toasts keep
+            // their delegates (and don't replay the entrance) when another
+            // notification arrives or leaves. A plain JS array model rebuilds
+            // every delegate on each change.
+            model: ScriptModel {
+                values: Notifs.popups
+            }
 
             delegate: Item {
                 id: toastWrapper
+                required property var modelData
                 readonly property var notifItem: modelData
                 width: toastCol.width
-                height: isExiting ? 0 : card.height
+                // Grows from 0 on entry and collapses to 0 on exit, so the
+                // toasts below glide instead of jumping.
+                height: (isExiting || !card.entered) ? 0 : card.height + toastCol.toastGap
                 opacity: isExiting ? 0 : 1
                 clip: true
 
-                property bool isExiting: false
+                // Exit state lives on the notification (Notifs owns the timer
+                // that removes it after Theme.durNormal), so auto-expiry, the
+                // close button, DND and app-side closes all animate the same.
+                readonly property bool isExiting: notifItem?.leaving ?? false
 
                 Behavior on height {
                     NumberAnimation {
-                        duration: 220
-                        easing.type: Easing.OutCubic
+                        duration: Theme.durNormal
+                        easing.type: Easing.BezierSpline
+                        easing.bezierCurve: toastWrapper.isExiting ? Theme.curveClose : Theme.curveOpen
                     }
                 }
                 Behavior on opacity {
                     NumberAnimation {
-                        duration: 180
-                        easing.type: Easing.OutCubic
+                        duration: Theme.durSnappy
+                        easing.type: Easing.BezierSpline
+                        easing.bezierCurve: Theme.curveClose
                     }
                 }
 
-                property bool removeFully: false
-
-                Timer {
-                    id: dismissTimer
-                    interval: 220
-                    onTriggered: toastWrapper.removeFully ? modelData.dismiss() : modelData.dismissPopup()
-                }
-
                 function triggerDismiss(full) {
-                    if (isExiting) return;
-                    removeFully = full === true;
-                    isExiting = true;
-                    dismissTimer.start();
+                    if (!notifItem) return;
+                    if (full === true) notifItem.requestDismiss();
+                    else notifItem.hide();
                 }
 
                 // Trigger the notification's primary action (the "Show" button:
@@ -87,7 +95,6 @@ PanelWindow {
                         || acts.find(x => /^(show|open|view|reply)/i.test(x.text || ""))
                         || (acts.length === 1 ? acts[0] : null);
                     if (!act) return false;
-                    isExiting = true;
                     notifItem.invokeAction(act.identifier);
                     return true;
                 }
@@ -112,8 +119,13 @@ PanelWindow {
                     }
                     if (!match) return;
                     const tag = (match.tags && match.tags.length > 0) ? match.tags[0] : 1;
+                    // Window data goes in as positional parameters, never into
+                    // the script text, so odd monitor names or ids can't inject
+                    // shell. The three dispatches must run in order, hence one
+                    // sh rather than three concurrent execDetached calls.
                     Quickshell.execDetached(["sh", "-c",
-                        `mmsg dispatch focusmon,${match.monitor}; mmsg dispatch view,${tag},1; mmsg dispatch focusid client,${match.id}`]);
+                        'mmsg dispatch "focusmon,$1"; mmsg dispatch "view,$2,1"; mmsg dispatch focusid "client,$3"',
+                        "sh", String(match.monitor ?? ""), String(tag), String(match.id ?? "")]);
                 }
 
                 Rectangle {
@@ -125,7 +137,7 @@ PanelWindow {
                     border.width: 1
                     border.color: modelData.urgency === 2 ? Theme.urgent : cardMouse.containsMouse ? Theme.highlight : Theme.islandBorder
 
-                    x: entered ? 0 : 60
+                    x: entered && !toastWrapper.isExiting ? 0 : 48
                     opacity: entered ? 1.0 : 0.0
                     property bool entered: false
 
@@ -133,15 +145,16 @@ PanelWindow {
 
                     Behavior on x {
                         NumberAnimation {
-                            duration: 280
-                            easing.type: Easing.OutBack
-                            easing.overshoot: 1.15
+                            duration: Theme.durNormal
+                            easing.type: Easing.BezierSpline
+                            easing.bezierCurve: toastWrapper.isExiting ? Theme.curveClose : Theme.curveOpen
                         }
                     }
                     Behavior on opacity {
                         NumberAnimation {
-                            duration: 200
-                            easing.type: Easing.OutCubic
+                            duration: Theme.durNormal
+                            easing.type: Easing.BezierSpline
+                            easing.bezierCurve: Theme.curveOpen
                         }
                     }
 
@@ -162,8 +175,8 @@ PanelWindow {
                         hoverEnabled: true
                         acceptedButtons: Qt.LeftButton | Qt.RightButton
                         cursorShape: Qt.PointingHandCursor
-                        onEntered: modelData.hovered = true
-                        onExited: modelData.hovered = false
+                        onEntered: if (toastWrapper.notifItem) toastWrapper.notifItem.hovered = true
+                        onExited: if (toastWrapper.notifItem) toastWrapper.notifItem.hovered = false
                         onClicked: mouse => {
                             if (mouse.button === Qt.RightButton) {
                                 toastWrapper.triggerDismiss(true);

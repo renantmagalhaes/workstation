@@ -18,6 +18,10 @@ Item {
     property int maxHeight: 13
     property int idleHeight: 3
 
+    // Reduced motion parks the bars at a static "playing" shape instead of
+    // looping, so the state still reads without anything moving.
+    readonly property bool animating: active && !Theme.reduceMotion
+
     // Deliberately mismatched periods, and none of them a multiple of another,
     // so the bars drift out of phase indefinitely and read as a level meter
     // rather than a blinking ornament. Taller in the middle, the way a spectrum
@@ -74,7 +78,8 @@ Item {
                 // animation that is simply stopped leaves its target wherever
                 // it happened to be, so the bars would freeze mid-bounce
                 // instead of settling flat when playback pauses.
-                height: root.active ? Math.round(root.idleHeight + (root.maxHeight - root.idleHeight) * amp) : root.idleHeight
+                readonly property real level: Theme.reduceMotion ? (modelData.lo + modelData.hi) / 2 : amp
+                height: root.active ? Math.round(root.idleHeight + (root.maxHeight - root.idleHeight) * level) : root.idleHeight
 
                 Behavior on color {
                     ColorAnimation {
@@ -83,7 +88,7 @@ Item {
                 }
 
                 SequentialAnimation on amp {
-                    running: root.active
+                    running: root.animating
                     loops: Animation.Infinite
 
                     NumberAnimation {

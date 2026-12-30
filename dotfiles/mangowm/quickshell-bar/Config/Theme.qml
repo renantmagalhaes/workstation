@@ -66,19 +66,13 @@ Singleton {
     readonly property int chipRadius: 9
     readonly property int islandPadH: 8      // inner padding, left/right
     readonly property int topMargin: 6       // gap between screen edge and pill
-    readonly property int glowPad: 10        // room under the pill for the shadow
     readonly property int sectionSpacing: 4
 
-    readonly property int capsuleHeight: islandHeight - 8
-    readonly property int capsuleRadius: capsuleHeight / 2
     readonly property int capsulePadH: 10
 
 
-    // Expanded pages. maxPanelHeight sizes the (transparent) layer surface, so
-    // it must exceed the tallest page; it is never reserved as exclusive zone.
     readonly property int panelRadius: 20
     readonly property int panelPad: 14
-    readonly property int maxPanelHeight: 460
 
     // The panel is detached from the pill and points back at whichever chip
     // opened it, so it reads as a popover rather than part of the bar.
@@ -86,19 +80,19 @@ Singleton {
     readonly property int tailHeight: 8
     readonly property int tailWidth: 24
 
+    // Popover sizes. Heights are floors: pages that report their own
+    // implicitHeight (volume, media, system, control) size the panel
+    // themselves, so their floor is 0; the rest are fixed-size pages.
     readonly property int calendarWidth: 316
     readonly property int calendarHeight: 340
     readonly property int volumePageWidth: 384
-    // Floor only -- the audio page reports its own height, which grows when a
-    // device list is expanded.
-    readonly property int volumePageHeight: 150
+    readonly property int volumePageHeight: 0
     readonly property int mediaPageWidth: 390
-    readonly property int mediaPageHeight: 96
+    readonly property int mediaPageHeight: 0
     readonly property int systemPageWidth: 410
-    readonly property int systemPageHeight: 252
+    readonly property int systemPageHeight: 0
     readonly property int controlPageWidth: 384
-    // Floor only -- the page reports its own height as lists open.
-    readonly property int controlPageHeight: 100
+    readonly property int controlPageHeight: 0
     readonly property int sessionPageWidth: 286
     readonly property int sessionPageHeight: 86
     readonly property int notificationPageWidth: 380
@@ -120,13 +114,23 @@ Singleton {
     // (Out*) and leaving motion accelerates (In*). Using a decelerating curve
     // to dismiss something, or overshooting on the way out, is most of what
     // makes UI motion feel "off".
-    readonly property int durSnappy: 160     // hovers, colours, small fades
-    readonly property int durNormal: 260     // in-place resizes and morphs
-    readonly property int durIsland: 380     // pill width changes
+    //
+    // Reduced motion (Appearance > Motion) scales every duration to zero, so
+    // anything built on these tokens respects it for free. Ambient loops
+    // (equalisers, pulses) should check `reduceMotion` and stop.
+    readonly property bool reduceMotion: Settings.reduceMotion
+    readonly property real motionScale: reduceMotion ? 0 : 1
 
-    readonly property int durPanelOpen: 520
-    readonly property int durPanelClose: 280
-    readonly property int durMorph: 400
+    readonly property int durSnappy: 160 * motionScale     // hovers, colours, small fades
+    readonly property int durNormal: 260 * motionScale     // in-place resizes and morphs
+    readonly property int durIsland: 380 * motionScale     // pill width changes
+    readonly property int durSlow: 420 * motionScale       // full-screen surfaces fading in
+
+    readonly property int durPanelOpen: 520 * motionScale
+    readonly property int durPanelClose: 280 * motionScale
+    readonly property int durMorph: 400 * motionScale
+    // Delay between consecutive items arriving in a list or grid.
+    readonly property int durStagger: 22 * motionScale
 
     // Pill width: a long, soft deceleration. It used to overshoot, which made
     // the pill wobble every time the window title changed length.

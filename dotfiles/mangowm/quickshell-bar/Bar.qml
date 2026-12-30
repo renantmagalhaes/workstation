@@ -37,9 +37,10 @@ Scope {
 
         WlrLayershell.layer: WlrLayer.Top
         WlrLayershell.namespace: "quickshell-island"
-        WlrLayershell.keyboardFocus: (root.page === "control" && Control.wifiPromptOpen)
-            ? WlrKeyboardFocus.Exclusive
-            : WlrKeyboardFocus.None
+        // Keyboard goes to the bar only while one of its popovers is open, so
+        // Esc closes it and the Wi-Fi prompt can be typed into. Collapsed, the
+        // bar never takes focus.
+        WlrLayershell.keyboardFocus: root.expanded ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
         anchors {
             top: true
@@ -74,6 +75,30 @@ Scope {
             item: root.expanded ? null : island.pillItem
             width: root.expanded ? barWindow.width : 0
             height: root.expanded ? barWindow.height : 0
+        }
+
+        // Esc anywhere in an open popover closes it. Text fields (the Wi-Fi
+        // prompt) see the key first and use it to back out of themselves;
+        // focus comes back here once they go away.
+        Item {
+            id: escCatcher
+
+            focus: true
+            Keys.onEscapePressed: PopoutManager.close()
+
+            Connections {
+                target: Control
+                function onWifiPromptOpenChanged() {
+                    if (!Control.wifiPromptOpen) escCatcher.forceActiveFocus();
+                }
+            }
+        }
+
+        Connections {
+            target: root
+            function onExpandedChanged() {
+                if (root.expanded) escCatcher.forceActiveFocus();
+            }
         }
 
         // Declared before the island, so the island and its panel sit above it

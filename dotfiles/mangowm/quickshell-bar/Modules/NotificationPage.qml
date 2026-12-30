@@ -89,7 +89,7 @@ Item {
 
                         Text {
                             text: Notifs.dnd ? "󰂛" : "󰂚"
-                            color: Notifs.dnd ? Theme.onAccent : Theme.fgDim
+                            color: Notifs.dnd ? Theme.foregroundFor(Theme.urgent) : Theme.fgDim
                             font.family: Theme.iconFamily; renderType: Text.QtRendering
                             font.pixelSize: 11
                             anchors.verticalCenter: parent.verticalCenter
@@ -97,7 +97,7 @@ Item {
 
                         Text {
                             text: "DND"
-                            color: Notifs.dnd ? Theme.onAccent : Theme.fgDim
+                            color: Notifs.dnd ? Theme.foregroundFor(Theme.urgent) : Theme.fgDim
                             font.family: Theme.fontFamily; renderType: Text.QtRendering
                             font.pixelSize: 10
                             font.weight: Font.Medium
@@ -160,17 +160,16 @@ Item {
             }
         }
 
-        // Divider
-        Rectangle {
+        Divider {
+            id: headerDivider
             width: parent.width
-            height: 1
-            color: Theme.islandBorder
         }
 
         // ---- Body / Notification List ---------------------------------------
         Item {
             width: parent.width
-            height: parent.height - 40
+            // Whatever the header, divider and spacing leave.
+            height: parent.height - headerDivider.y - headerDivider.height - parent.spacing
             clip: true
 
             // Empty State

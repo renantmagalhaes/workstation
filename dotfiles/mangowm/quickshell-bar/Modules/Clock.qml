@@ -1,12 +1,11 @@
 import QtQuick
 import Quickshell
 import "../Config"
+import "../Widgets"
 
-Item {
+ChipBase {
     id: root
 
-    property bool active: false
-    signal activated
 
     implicitWidth: row.implicitWidth + Theme.capsulePadH * 2
     implicitHeight: Theme.islandHeight
@@ -16,19 +15,6 @@ Item {
         precision: SystemClock.Minutes
     }
 
-    Rectangle {
-        anchors.fill: parent
-        anchors.topMargin: 3
-        anchors.bottomMargin: 3
-        radius: Theme.chipRadius
-        color: root.active ? Theme.pressed : mouse.containsMouse ? Theme.hover : "transparent"
-
-        Behavior on color {
-            ColorAnimation {
-                duration: Theme.durSnappy
-            }
-        }
-    }
 
     Row {
         id: row
@@ -55,12 +41,4 @@ Item {
         }
     }
 
-    MouseArea {
-        id: mouse
-
-        anchors.fill: parent
-        hoverEnabled: true
-        cursorShape: Qt.PointingHandCursor
-        onClicked: root.activated()
-    }
 }

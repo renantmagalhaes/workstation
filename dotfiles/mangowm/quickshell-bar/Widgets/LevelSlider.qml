@@ -68,7 +68,8 @@ Item {
                 enabled: !root.dragging
                 NumberAnimation {
                     duration: Theme.durSnappy
-                    easing.type: Easing.OutCubic
+                    easing.type: Easing.BezierSpline
+                    easing.bezierCurve: Theme.curveMorph
                 }
             }
             Behavior on color {
@@ -92,13 +93,15 @@ Item {
             enabled: !root.dragging
             NumberAnimation {
                 duration: Theme.durSnappy
-                easing.type: Easing.OutCubic
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: Theme.curveMorph
             }
         }
         Behavior on scale {
             NumberAnimation {
                 duration: Theme.durSnappy
-                easing.type: Easing.OutCubic
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: Theme.curveSpring
             }
         }
     }

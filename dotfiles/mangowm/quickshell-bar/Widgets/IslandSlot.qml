@@ -25,6 +25,9 @@ Item {
     // The first slot sits flush against the pill's padding.
     property bool leadingGap: true
 
+    // Passive, so it sees the pointer even over the chip's own MouseArea.
+    readonly property bool hovered: hoverWatch.hovered
+
     readonly property Item item: holder.children.length > 0 ? holder.children[0] : null
     readonly property real itemWidth: item ? item.implicitWidth : 0
     // Last non-zero width, so a chip that reports 0 as it goes away keeps its
@@ -61,6 +64,10 @@ Item {
         NumberAnimation {
             duration: Theme.durSnappy
         }
+    }
+
+    HoverHandler {
+        id: hoverWatch
     }
 
     Rectangle {

@@ -1,14 +1,13 @@
 import QtQuick
 import "../Config"
+import "../Widgets"
 import "../Services"
 
 // Compact weather + hottest-sensor readout. Replaces waybar's status capsule
 // (custom/weather + custom/systeminfo); the detail lives in SystemPage.
-Item {
+ChipBase {
     id: root
 
-    property bool active: false
-    signal activated
 
     function tempColor(celsius) {
         if (celsius === null || celsius === undefined) return Theme.fgDim;
@@ -20,19 +19,6 @@ Item {
     implicitWidth: row.implicitWidth + Theme.capsulePadH * 2
     implicitHeight: Theme.islandHeight
 
-    Rectangle {
-        anchors.fill: parent
-        anchors.topMargin: 3
-        anchors.bottomMargin: 3
-        radius: Theme.chipRadius
-        color: root.active ? Theme.pressed : mouse.containsMouse ? Theme.hover : "transparent"
-
-        Behavior on color {
-            ColorAnimation {
-                duration: Theme.durSnappy
-            }
-        }
-    }
 
     Row {
         id: row
@@ -83,12 +69,4 @@ Item {
         }
     }
 
-    MouseArea {
-        id: mouse
-
-        anchors.fill: parent
-        hoverEnabled: true
-        cursorShape: Qt.PointingHandCursor
-        onClicked: root.activated()
-    }
 }

@@ -6,6 +6,7 @@ import Quickshell
 import Quickshell.Wayland
 import "../Config"
 import "../Services"
+import "../Widgets"
 
 PanelWindow {
     id: win
@@ -16,7 +17,12 @@ PanelWindow {
     anchors { top: true; bottom: true; left: true; right: true }
     exclusionMode: ExclusionMode.Ignore
     color: "transparent"
-    visible: WallpaperManager.open
+    visible: WallpaperManager.open || cardContainer.opacity > 0
+    // While the exit fade plays the surface is still mapped; let clicks
+    // through to whatever is underneath instead of eating them.
+    mask: WallpaperManager.open ? null : passThrough
+
+    Region { id: passThrough }
 
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "quickshell-wallpapers"
@@ -28,6 +34,7 @@ PanelWindow {
     // Click outside dismiss
     MouseArea {
         anchors.fill: parent
+        enabled: WallpaperManager.open
         onClicked: WallpaperManager.closePicker()
     }
 
@@ -39,22 +46,25 @@ PanelWindow {
         height: 560
         visible: win.isTargetMonitor
 
-        // Animation
         scale: WallpaperManager.open ? 1.0 : 0.95
         opacity: WallpaperManager.open ? 1.0 : 0.0
 
+        // Same entrance as the other centred pickers: fade + slight grow on
+        // the open curve, a quicker accelerating exit. The window stays mapped
+        // until the fade finishes so the exit is actually seen.
         Behavior on scale {
             NumberAnimation {
-                duration: WallpaperManager.open ? 240 : 160
-                easing.type: WallpaperManager.open ? Easing.OutBack : Easing.OutQuad
-                easing.overshoot: 1.06
+                duration: WallpaperManager.open ? Theme.durSlow : Theme.durNormal
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: WallpaperManager.open ? Theme.curveOpen : Theme.curveClose
             }
         }
 
         Behavior on opacity {
             NumberAnimation {
-                duration: WallpaperManager.open ? 180 : 140
-                easing.type: Easing.OutCubic
+                duration: WallpaperManager.open ? Theme.durSlow : Theme.durNormal
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: WallpaperManager.open ? Theme.curveMorph : Theme.curveClose
             }
         }
 
@@ -65,7 +75,7 @@ PanelWindow {
             radius: 20
             color: Qt.rgba(0.08, 0.09, 0.13, 0.85)
             border.width: 1
-            border.color: Qt.rgba(255, 255, 255, 0.18)
+            border.color: Qt.rgba(1, 1, 1, 0.18)
             clip: true
 
             // Outer shadow / glow
@@ -150,9 +160,9 @@ PanelWindow {
                             width: 38
                             height: 38
                             radius: 12
-                            color: Qt.rgba(244, 114, 182, 0.15)
+                            color: Qt.alpha(Theme.accent, 0.15)
                             border.width: 1
-                            border.color: Qt.rgba(244, 114, 182, 0.3)
+                            border.color: Qt.alpha(Theme.accent, 0.3)
                             anchors.verticalCenter: parent.verticalCenter
 
                             Text {
@@ -161,7 +171,7 @@ PanelWindow {
                                 font.family: Theme.iconFamily
                                 renderType: Text.QtRendering
                                 font.pixelSize: 20
-                                color: "#F472B6"
+                                color: Theme.accent
                             }
                         }
 
@@ -194,9 +204,9 @@ PanelWindow {
                         width: 320
                         height: 36
                         radius: 18
-                        color: Qt.rgba(255, 255, 255, 0.08)
+                        color: Qt.rgba(1, 1, 1, 0.08)
                         border.width: 1
-                        border.color: wallSearchInput.activeFocus ? Theme.accent : Qt.rgba(255, 255, 255, 0.15)
+                        border.color: wallSearchInput.activeFocus ? Theme.accent : Qt.rgba(1, 1, 1, 0.15)
 
                         Row {
                             anchors.fill: parent
@@ -273,9 +283,9 @@ PanelWindow {
                             height: 32
                             width: randomRow.implicitWidth + 18
                             radius: 16
-                            color: randomMouse.containsMouse ? Qt.rgba(244, 114, 182, 0.25) : Qt.rgba(255, 255, 255, 0.08)
+                            color: randomMouse.containsMouse ? Qt.alpha(Theme.accent, 0.25) : Qt.rgba(1, 1, 1, 0.08)
                             border.width: 1
-                            border.color: randomMouse.containsMouse ? Qt.rgba(244, 114, 182, 0.45) : Qt.rgba(255, 255, 255, 0.12)
+                            border.color: randomMouse.containsMouse ? Qt.alpha(Theme.accent, 0.45) : Qt.rgba(1, 1, 1, 0.12)
 
                             Row {
                                 id: randomRow
@@ -286,7 +296,7 @@ PanelWindow {
                                     font.family: Theme.iconFamily
                                     renderType: Text.QtRendering
                                     font.pixelSize: 13
-                                    color: "#F472B6"
+                                    color: Theme.accent
                                     anchors.verticalCenter: parent.verticalCenter
                                 }
                                 Text {
@@ -316,9 +326,9 @@ PanelWindow {
                             width: 32
                             height: 32
                             radius: 16
-                            color: closeMouse.containsMouse ? Qt.rgba(239, 68, 68, 0.22) : Qt.rgba(255, 255, 255, 0.08)
+                            color: closeMouse.containsMouse ? Qt.alpha(Theme.urgent, 0.22) : Qt.rgba(1, 1, 1, 0.08)
                             border.width: 1
-                            border.color: closeMouse.containsMouse ? Qt.rgba(239, 68, 68, 0.45) : Qt.rgba(255, 255, 255, 0.12)
+                            border.color: closeMouse.containsMouse ? Qt.alpha(Theme.urgent, 0.45) : Qt.rgba(1, 1, 1, 0.12)
 
                             Text {
                                 anchors.centerIn: parent
@@ -326,7 +336,7 @@ PanelWindow {
                                 font.family: Theme.iconFamily
                                 renderType: Text.QtRendering
                                 font.pixelSize: 13
-                                color: closeMouse.containsMouse ? "#EF4444" : Theme.fgDim
+                                color: closeMouse.containsMouse ? Theme.urgent : Theme.fgDim
                             }
 
                             MouseArea {
@@ -341,13 +351,11 @@ PanelWindow {
                 }
 
                 // Divider
-                Rectangle {
+                Divider {
                     id: topDivider
                     anchors.top: header.bottom
                     anchors.left: parent.left
                     anchors.right: parent.right
-                    height: 1
-                    color: Qt.rgba(1, 1, 1, 0.08)
                 }
 
                 // ---------- Grid View of Wallpapers ----------
@@ -385,12 +393,12 @@ PanelWindow {
                             Rectangle {
                                 anchors.fill: cardInner
                                 radius: 12
-                                color: "#F472B6"
+                                color: Theme.accent
                                 opacity: cell.isSelected ? 0.35 : 0.0
                                 scale: cardInner.scale * 1.03
                                 visible: opacity > 0
                                 Behavior on opacity {
-                                    NumberAnimation { duration: 180 }
+                                    NumberAnimation { duration: Theme.durSnappy }
                                 }
                             }
 
@@ -399,25 +407,28 @@ PanelWindow {
                                 anchors.fill: parent
                                 anchors.margins: 5
                                 radius: 10
-                                color: cell.isSelected ? Qt.rgba(255, 255, 255, 0.15) : Qt.rgba(255, 255, 255, 0.05)
+                                color: cell.isSelected ? Qt.rgba(1, 1, 1, 0.15) : Qt.rgba(1, 1, 1, 0.05)
                                 border.width: cell.isSelected ? 2 : (cell.isCurrentDesktop ? 1.5 : 0)
-                                border.color: cell.isSelected ? "#F472B6" : "#34D399"
+                                border.color: cell.isSelected ? Theme.accent : Theme.good
                                 clip: true
 
                                 scale: cell.isSelected ? 1.04 : 1.0
                                 y: cell.isSelected ? -3 : 0
 
+                                // Selection lift: small and quick, so the
+                                // springy press curve reads as tactile.
                                 Behavior on scale {
                                     NumberAnimation {
-                                        duration: 180
-                                        easing.type: Easing.OutBack
-                                        easing.overshoot: 1.25
+                                        duration: Theme.durSnappy
+                                        easing.type: Easing.BezierSpline
+                                        easing.bezierCurve: Theme.curveSpring
                                     }
                                 }
                                 Behavior on y {
                                     NumberAnimation {
-                                        duration: 180
-                                        easing.type: Easing.OutQuad
+                                        duration: Theme.durSnappy
+                                        easing.type: Easing.BezierSpline
+                                        easing.bezierCurve: Theme.curveMorph
                                     }
                                 }
 
@@ -469,7 +480,7 @@ PanelWindow {
                                     height: 20
                                     width: activeBadgeRow.implicitWidth + 10
                                     radius: 10
-                                    color: Qt.rgba(52, 211, 153, 0.90)
+                                    color: Qt.alpha(Theme.good, 0.90)
 
                                     Row {
                                         id: activeBadgeRow
@@ -479,14 +490,14 @@ PanelWindow {
                                             text: "󰄬"
                                             font.family: Theme.iconFamily
                                             font.pixelSize: 10
-                                            color: "#000000"
+                                            color: Theme.foregroundFor(Theme.good)
                                         }
                                         Text {
                                             text: "Active"
                                             font.family: Theme.fontFamily
                                             font.pixelSize: 10
                                             font.bold: true
-                                            color: "#000000"
+                                            color: Theme.foregroundFor(Theme.good)
                                         }
                                     }
                                 }
@@ -524,7 +535,7 @@ PanelWindow {
                                 text: "󰅖"
                                 font.family: Theme.iconFamily
                                 font.pixelSize: 28
-                                color: Qt.rgba(255, 255, 255, 0.25)
+                                color: Qt.rgba(1, 1, 1, 0.25)
                             }
 
                             Text {
@@ -539,13 +550,11 @@ PanelWindow {
                 }
 
                 // Divider
-                Rectangle {
+                Divider {
                     id: bottomDivider
                     anchors.bottom: footer.top
                     anchors.left: parent.left
                     anchors.right: parent.right
-                    height: 1
-                    color: Qt.rgba(1, 1, 1, 0.08)
                 }
 
                 // ---------- Footer Key Hints ----------
@@ -566,7 +575,7 @@ PanelWindow {
                             spacing: 5
                             anchors.verticalCenter: parent.verticalCenter
                             Rectangle {
-                                width: 34; height: 18; radius: 4; color: Qt.rgba(255, 255, 255, 0.1)
+                                width: 34; height: 18; radius: 4; color: Qt.rgba(1, 1, 1, 0.1)
                                 Text { anchors.centerIn: parent; text: "←→↑↓"; font.pixelSize: 10; color: Theme.fgDim }
                             }
                             Text { text: "Navigate"; color: Theme.fgDim; font.pixelSize: 11; font.family: Theme.fontFamily; anchors.verticalCenter: parent.verticalCenter }
@@ -576,7 +585,7 @@ PanelWindow {
                             spacing: 5
                             anchors.verticalCenter: parent.verticalCenter
                             Rectangle {
-                                width: 20; height: 18; radius: 4; color: Qt.rgba(255, 255, 255, 0.1)
+                                width: 20; height: 18; radius: 4; color: Qt.rgba(1, 1, 1, 0.1)
                                 Text { anchors.centerIn: parent; text: "↵"; font.pixelSize: 12; color: Theme.fgDim }
                             }
                             Text { text: "Apply Wallpaper"; color: Theme.fgDim; font.pixelSize: 11; font.family: Theme.fontFamily; anchors.verticalCenter: parent.verticalCenter }
@@ -586,7 +595,7 @@ PanelWindow {
                             spacing: 5
                             anchors.verticalCenter: parent.verticalCenter
                             Rectangle {
-                                width: 28; height: 18; radius: 4; color: Qt.rgba(255, 255, 255, 0.1)
+                                width: 28; height: 18; radius: 4; color: Qt.rgba(1, 1, 1, 0.1)
                                 Text { anchors.centerIn: parent; text: "Esc"; font.pixelSize: 10; color: Theme.fgDim }
                             }
                             Text { text: "Dismiss"; color: Theme.fgDim; font.pixelSize: 11; font.family: Theme.fontFamily; anchors.verticalCenter: parent.verticalCenter }

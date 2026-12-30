@@ -61,7 +61,8 @@ Item {
         Behavior on x {
             NumberAnimation {
                 duration: Theme.durSnappy
-                easing.type: Easing.OutCubic
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: Theme.curveMorph
             }
         }
         Behavior on opacity {
@@ -123,7 +124,8 @@ Item {
                     Behavior on scale {
                         NumberAnimation {
                             duration: Theme.durSnappy
-                            easing.type: Easing.OutCubic
+                            easing.type: Easing.BezierSpline
+                            easing.bezierCurve: Theme.curveSpring
                         }
                     }
                 }

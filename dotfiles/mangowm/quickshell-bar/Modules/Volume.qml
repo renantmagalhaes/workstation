@@ -1,12 +1,11 @@
 import QtQuick
 import "../Config"
+import "../Widgets"
 import "../Services"
 
-Item {
+ChipBase {
     id: root
 
-    property bool active: false
-    signal activated
 
     // Touchpads emit many small deltas; accumulate them so a gentle two-finger
     // swipe doesn't slam the volume from 0 to 100.
@@ -15,19 +14,6 @@ Item {
     implicitWidth: row.implicitWidth + Theme.capsulePadH * 2
     implicitHeight: Theme.islandHeight
 
-    Rectangle {
-        anchors.fill: parent
-        anchors.topMargin: 3
-        anchors.bottomMargin: 3
-        radius: Theme.chipRadius
-        color: root.active ? Theme.pressed : mouse.containsMouse ? Theme.hover : "transparent"
-
-        Behavior on color {
-            ColorAnimation {
-                duration: Theme.durSnappy
-            }
-        }
-    }
 
     // Above the chip-wide handler below it, so the microphone's own right-click
     // target gets first refusal on the event. Later siblings stack on top, so
@@ -142,37 +128,28 @@ Item {
         }
     }
 
-    MouseArea {
-        id: mouse
+    acceptedButtons: Qt.LeftButton | Qt.RightButton
+    wheelEnabled: true
 
-        anchors.fill: parent
-        hoverEnabled: true
-        cursorShape: Qt.PointingHandCursor
-        acceptedButtons: Qt.LeftButton | Qt.RightButton
+    onClicked: button => {
+        if (button === Qt.RightButton) Audio.toggleMute();
+    }
 
-        onClicked: event => {
-            if (event.button === Qt.RightButton)
-                Audio.toggleMute();
-            else
-                root.activated();
+    onWheelMoved: wheel => {
+        Audio.markInternalAction();
+        wheel.accepted = true;
+
+        const delta = wheel.angleDelta.y;
+        const isMouseWheel = Math.abs(delta) >= 120 && Math.abs(delta) % 120 === 0;
+
+        if (isMouseWheel) {
+            Audio.step(delta > 0 ? 0.05 : -0.05);
+            return;
         }
 
-        onWheel: wheel => {
-            Audio.markInternalAction();
-            wheel.accepted = true;
-
-            const delta = wheel.angleDelta.y;
-            const isMouseWheel = Math.abs(delta) >= 120 && Math.abs(delta) % 120 === 0;
-
-            if (isMouseWheel) {
-                Audio.step(delta > 0 ? 0.05 : -0.05);
-                return;
-            }
-
-            root.wheelAccumulator += delta;
-            if (Math.abs(root.wheelAccumulator) < 120) return;
-            Audio.step(root.wheelAccumulator > 0 ? 0.02 : -0.02);
-            root.wheelAccumulator = 0;
-        }
+        root.wheelAccumulator += delta;
+        if (Math.abs(root.wheelAccumulator) < 120) return;
+        Audio.step(root.wheelAccumulator > 0 ? 0.02 : -0.02);
+        root.wheelAccumulator = 0;
     }
 }

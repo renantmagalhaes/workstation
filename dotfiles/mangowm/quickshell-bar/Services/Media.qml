@@ -73,10 +73,18 @@ Singleton {
         return (h > 0 ? `${h}:` : "") + `${mm}:${String(s).padStart(2, "0")}`;
     }
 
+    // MPRIS position is not pushed by players; Quickshell only re-reads it
+    // when positionChanged() is emitted. Only the media page shows the
+    // position, so the 1 s tick runs only while something registers as a
+    // watcher: increment in Component.onCompleted, decrement in
+    // Component.onDestruction (see MediaPage.qml).
+    property int positionWatchers: 0
+
     Timer {
         interval: 1000
         repeat: true
-        running: root.playing && root.seekable
+        triggeredOnStart: true
+        running: root.positionWatchers > 0 && root.playing && root.seekable
         onTriggered: root.active?.positionChanged()
     }
 

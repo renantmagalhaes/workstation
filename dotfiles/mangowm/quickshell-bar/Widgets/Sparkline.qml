@@ -17,6 +17,8 @@ Canvas {
     onTxHistoryChanged: requestPaint()
     onWidthChanged: requestPaint()
     onHeightChanged: requestPaint()
+    onRxColorChanged: requestPaint()
+    onTxColorChanged: requestPaint()
 
     onPaint: {
         const ctx = getContext("2d");
@@ -27,7 +29,7 @@ Canvas {
         if (w <= 0 || h <= 0) return;
 
         // Faint horizontal baseline & midpoint gridline
-        ctx.strokeStyle = Qt.rgba(1, 1, 1, 0.07);
+        ctx.strokeStyle = Theme.tint;
         ctx.lineWidth = 1;
         ctx.beginPath();
         ctx.moveTo(0, h * 0.5);

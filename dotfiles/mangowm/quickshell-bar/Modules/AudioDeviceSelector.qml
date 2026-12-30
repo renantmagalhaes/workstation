@@ -25,7 +25,8 @@ Item {
     Behavior on implicitHeight {
         NumberAnimation {
             duration: Theme.durNormal
-            easing.type: Easing.OutCubic
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: Theme.curveMorph
         }
     }
 
@@ -62,7 +63,8 @@ Item {
             Behavior on rotation {
                 NumberAnimation {
                     duration: Theme.durNormal
-                    easing.type: Easing.OutCubic
+                    easing.type: Easing.BezierSpline
+                    easing.bezierCurve: Theme.curveMorph
                 }
             }
         }

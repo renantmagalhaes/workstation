@@ -35,14 +35,20 @@ Item {
     }
 
     property real wavePhase: 0
-    property real waveAmplitude: playing && !dragging ? 2.5 : 0
+    // The wave is an ambient loop: reduced motion flattens it to a plain track.
+    readonly property bool waving: playing && !dragging && !Theme.reduceMotion
+    property real waveAmplitude: waving ? 2.5 : 0
 
     Behavior on waveAmplitude {
-        NumberAnimation { duration: Theme.durNormal; easing.type: Easing.OutCubic }
+        NumberAnimation {
+            duration: Theme.durNormal
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: Theme.curveMorph
+        }
     }
 
     NumberAnimation on wavePhase {
-        running: root.playing && !root.dragging
+        running: root.waving
         from: 0
         to: Math.PI * 2
         duration: 1800
@@ -52,6 +58,9 @@ Item {
     onWavePhaseChanged: canvas.requestPaint()
     onShownChanged: canvas.requestPaint()
     onWaveAmplitudeChanged: canvas.requestPaint()
+    onDraggingChanged: canvas.requestPaint()
+    onColorChanged: canvas.requestPaint()
+    onTrackColorChanged: canvas.requestPaint()
 
     Canvas {
         id: canvas
@@ -115,6 +124,9 @@ Item {
         anchors.fill: parent
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
+
+        // The knob grows on hover; the canvas only repaints on request.
+        onContainsMouseChanged: canvas.requestPaint()
 
         function updateFromMouse(mouseX) {
             const fraction = Math.max(0, Math.min(1, mouseX / Math.max(1, width)));
