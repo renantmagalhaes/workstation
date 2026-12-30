@@ -182,15 +182,15 @@ First time: run `:AI setup` (see [AI setup](#-ai-setup-opencode-go)).
 | <kbd>Alt+.</kbd> / <kbd>Alt+,</kbd> | Next / previous suggestion (also asks for one manually) |
 | <kbd>Alt+e</kbd> | Dismiss the suggestion |
 | `<leader>it` | Toggle AI autocomplete on/off in every buffer |
-| `<leader>ic` | Toggle the **AI chat** panel. The file you opened it from is **attached automatically** (listed under *Context* at the top; delete that line to drop it), so "improve this script" means that file. Kept in sync as you edit. Secrets-looking files and files over 300 KB are never attached |
+| `<leader>ic` | Toggle the **AI chat** panel: the conversation on top (blue bar = you, purple bar = AI, title and model in the window bar) and your **input box** below it, ready to type. The file you opened it from is **attached automatically** (listed under *Context* at the top of the input box; delete that line to drop it), so "improve this script" means that file. Kept in sync as you edit. Secrets-looking files and files over 300 KB are never attached |
 | `<leader>in` | New AI chat |
 | `<leader>ii` | **Inline AI**: describe code to generate at the cursor, or (Visual) how to rewrite the selection |
 | `<leader>is` | (Visual) Add the selection to the AI chat |
 | `<leader>ia` | AI actions palette (explain, fix, write tests, …) |
 | Right-click on a selection | **AI: Ask about selection** (adds it to the chat, then type your question), **Explain**, **Fix**, **Edit selection…** (inline rewrite). Only shown when text is selected |
 | <kbd>Enter</kbd> (in chat / inline box) | **Send the prompt**, in Insert or Normal mode (<kbd>Ctrl+S</kbd> works too). New line: <kbd>Shift+Enter</kbd> (kitty), <kbd>Alt+Enter</kbd> or <kbd>Ctrl+J</kbd>. If a completion menu is open, <kbd>Enter</kbd> picks the item first |
-| `ga` (in chat) | Switch model; `?` lists every chat key |
-| `g1` / `g2` / `g3` (in chat) | When the AI wants to read or edit a file, the chat **waits for you**: `g1` always allow (this chat), `g2` allow once, `g3` reject, `gv` view details. Edits show a diff first. The chat is locked while it waits, so typing there gives *"E21: 'modifiable' is off"*; answer the prompt instead. File tools are on in every chat; add `@{agent}` to a message to also let it run shell commands |
+| `ga` (in chat) | Switch model; `?` lists every chat key; `q` stops a reply; `[[` / `]]` jump between messages; <kbd>Alt+j</kbd> / <kbd>Alt+k</kbd> scroll the conversation from the input box |
+| `g1` / `g2` / `g3` (in chat) | When the AI wants to read or edit a file, the chat **waits for you**: `g1` always allow (this chat), `g2` allow once, `g3` reject, `gv` view details. Edits show a diff first. The status bar above the input box turns orange (*Waiting for your approval*), and you get a notification if the chat is hidden. File tools are on in every chat; add `@{agent}` to a message to also let it run shell commands |
 
 ### Git & Code Signs
 | Keymap | Action |
@@ -304,6 +304,7 @@ Prefer a shell variable? Export `OPENCODE_API_KEY` instead; it wins over the sav
 - **Models**: by default autocomplete uses `deepseek-v4.1-flash` with thinking off (about 1–1.4 s per suggestion; `deepseek-v4.1-flash-fast` is about 0.6 s but has a smaller usage allowance) and so do chat / inline. Change them with `:AI model`; `:AI test` shows how fast each one answers. Inside an open chat, `ga` switches model for that chat only.
 - **Privacy**: autocomplete sends the code around the cursor to OpenCode Go. It never runs in `.env`, `*.pem`, `*.key`, `id_*`, `.netrc`, `.npmrc`, files with `secret` or `credential` in the name, or anything under `~/.ssh`, `~/.gnupg`, `~/.aws`, `~/.kube`. The chat only sees what you share with it.
 - **Usage**: autocomplete and chat share the subscription's 5-hour / weekly / monthly allowance. `<leader>it` pauses autocomplete.
+- **Feedback while the AI works** (`lua/config/ai_ui.lua`): the status bar between the conversation and the input box shows what it's doing and for how long (*Thinking… 3s*, *Writing…*, *Reading a file…*, *Waiting for your approval*), then *✓ Replied in 12s*. A spinner also follows the end of the reply, sits on the line being changed during `<leader>ii`, and shows in the statusline (so you see it with the chat closed). A notification tells you when a reply finishes or needs approval while the chat is out of sight. You can type your next message while one is streaming; it's sent when the reply finishes.
 
 ---
 

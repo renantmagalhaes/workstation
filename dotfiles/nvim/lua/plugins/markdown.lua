@@ -28,6 +28,33 @@ return {
         enabled = true,
         style = "full",
       },
+      -- AI chat: each message starts with a full-width colored bar, blue for you, purple for the AI
+      -- (role names and colors: lua/config/ai_ui.lua)
+      overrides = {
+        filetype = {
+          codecompanion = {
+            heading = {
+              -- level 2 = message headers: thick bar (half-block lines above and below)
+              border = { false, true, false },
+              border_virtual = true,
+              custom = {
+                ai_user = {
+                  pattern = require("config.ai_ui").header_patterns.user,
+                  icon = "  ",
+                  background = "AIChatUserBg",
+                  foreground = "AIChatUser",
+                },
+                ai_llm = {
+                  pattern = require("config.ai_ui").header_patterns.llm,
+                  icon = " 󰚩 ",
+                  background = "AIChatLLMBg",
+                  foreground = "AIChatLLM",
+                },
+              },
+            },
+          },
+        },
+      },
     },
   },
 

@@ -96,7 +96,8 @@ return {
       -- Shift+Enter needs a terminal that reports it (kitty does); Alt+Enter and Ctrl+J work everywhere.
       vim.api.nvim_create_autocmd("FileType", {
         group = vim.api.nvim_create_augroup("AIPromptNewline", { clear = true }),
-        pattern = { "codecompanion", "codecompanion_input" },
+        -- codecompanion_chat_input: the chat's input box; codecompanion_input: the inline prompt
+        pattern = { "codecompanion", "codecompanion_chat_input", "codecompanion_input" },
         callback = function(args)
           for _, lhs in ipairs({ "<S-CR>", "<A-CR>" }) do
             vim.keymap.set("i", lhs, "<C-j>", { buf = args.buf, noremap = true, desc = "New line (Enter sends)" })
@@ -114,6 +115,7 @@ return {
     },
     opts = function()
       local oc = require("config.opencode_go")
+      local ui = require("config.ai_ui")
       return {
         adapters = {
           http = {
@@ -150,9 +152,23 @@ return {
         interactions = {
           chat = {
             adapter = "opencode_go",
+            -- Short headers; lua/plugins/markdown.lua colors them (blue = you, purple = AI)
+            roles = {
+              user = ui.roles.user,
+              llm = function()
+                return ui.roles.llm
+              end,
+            },
             -- VS Code style: Enter sends while typing too (Shift+Enter / Alt+Enter = new line, see init)
             keymaps = { send = { modes = { n = { "<CR>", "<C-s>" }, i = { "<CR>", "<C-s>" } } } },
             opts = {
+              -- CodeCompanion's default prompt + one formatting rule: `##` is reserved for the
+              -- You / AI message headers, which the chat draws as colored bars (lua/plugins/markdown.lua)
+              system_prompt = function(ctx)
+                return ctx.default_system_prompt
+                  .. "\n\nFormatting: never use level 1 or 2 Markdown headings (# or ##) in your replies;"
+                  .. " use ### or smaller for section titles."
+              end,
               -- Tells the model that "this script" means the file the chat was opened from
               -- (attached automatically, see "Chat context" in lua/config/ai.lua)
               prompt_decorator = function(content)
@@ -178,12 +194,42 @@ return {
           input = {
             keymaps = { send = { modes = { n = { "<CR>", "<C-s>" }, i = { "<CR>", "<C-s>" } } } },
           },
+          -- Conversation on top, your input box below it, a status bar in between (lua/config/ai_ui.lua)
           chat = {
             window = {
               layout = "vertical",
               position = "right",
               width = 0.4,
+              opts = {
+                breakindent = true,
+                linebreak = true,
+                wrap = true,
+                -- a reading pane, not a code buffer: no gutter, numbers or cursorline
+                number = false,
+                relativenumber = false,
+                signcolumn = "no",
+                foldcolumn = "0",
+                statuscolumn = " ", -- one column of left padding
+                cursorline = false,
+                colorcolumn = "",
+                list = false,
+                spell = false,
+                fillchars = "eob: ,fold: ",
+              },
             },
+            input = { layout = "split", height = 8 },
+            title = {
+              position = "winbar", -- title + model above the conversation
+              text = { winbar = ui.chat_winbar },
+            },
+            intro_message = ui.intro_message,
+            start_in_insert_mode = true, -- opening the chat puts you in the input, ready to type
+            fold_reasoning = true, -- the model's thinking stays folded (za to open)
+            fold_context = false, -- keep the attached files visible at the top of the input box
+            show_header_separator = false, -- render-markdown draws the header bars
+            token_count = function(tokens)
+              return string.format("  %s tokens", tokens >= 1000 and string.format("%.1fk", tokens / 1000) or tokens)
+            end,
           },
         },
       }

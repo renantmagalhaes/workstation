@@ -76,6 +76,8 @@ end
 local IGNORED_FT = {
   TelescopePrompt = true,
   codecompanion = true,
+  codecompanion_chat_input = true,
+  codecompanion_input = true,
   NvimTree = true,
   alpha = true,
   help = true,
@@ -689,8 +691,9 @@ local function attach_origin_file(chat_bufnr)
   if not chat or not buf or not is_file_buffer(buf) or not vim.api.nvim_buf_is_loaded(buf) then
     return
   end
-  -- Explain / Fix chats already carry the selection; a chat mid-reply is locked
-  if chat.from_prompt_library or chat._turn_in_progress or not vim.bo[chat_bufnr].modifiable then
+  -- Explain / Fix chats already carry the selection; don't add context mid-reply.
+  -- (No `modifiable` check: with the input split the chat buffer is always read-only.)
+  if chat.from_prompt_library or chat._turn_in_progress then
     return
   end
   for _, item in ipairs(chat.context_items or {}) do
@@ -746,6 +749,7 @@ function M.setup_chat_context()
 end
 
 function M.setup()
+  require("config.ai_ui").setup() -- progress spinners, status bar, notifications
   M.setup_menu()
   M.setup_chat_context()
   vim.api.nvim_create_user_command("AI", function(o)

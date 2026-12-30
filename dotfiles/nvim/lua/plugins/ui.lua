@@ -127,6 +127,9 @@ return {
               "neotest-output-panel",
               "DiffviewFiles",
               "DiffviewFileHistory",
+              -- AI chat windows have their own winbars (title / status bar, lua/config/ai_ui.lua)
+              "codecompanion",
+              "codecompanion_chat_input",
             },
           },
         },
@@ -162,6 +165,15 @@ return {
             },
           },
           lualine_x = {
+            -- What the AI is doing (spinner + phase + elapsed time), empty when idle
+            {
+              function()
+                return require("config.ai_ui").statusline()
+              end,
+              color = function()
+                return require("config.ai_ui").statusline_color()
+              end,
+            },
             {
               "diagnostics",
               sources = { "nvim_diagnostic" },
