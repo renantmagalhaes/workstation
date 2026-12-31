@@ -4,7 +4,7 @@ Everything that worked when setting up a Lenovo ThinkPad (Intel TigerLake + NVID
 hybrid graphics, Secure Boot on) running Debian 13 (trixie) with MangoWM and two external monitors.
 Only the steps that worked are listed.
 
-`setup.sh` in this folder automates steps 1-3. Steps 4 and 5 are manual.
+`setup.sh` in this folder automates steps 1-3 and 5. Step 4 (BIOS) is manual.
 
 ## Symptoms this fixes
 
@@ -12,6 +12,7 @@ Only the steps that worked are listed.
 - After installing the NVIDIA driver: no MOK screen at boot, external monitors dead.
 - MangoWM missing from the GDM session list (only GNOME offered).
 - Flicker, lag, black laptop screen or crashes with external monitors wired to the NVIDIA GPU.
+- Chrome shows "Missing WebGL Support" even though the GPU works (`chrome://gpu` says "Software only").
 
 ## 0. Check the hardware
 
@@ -78,10 +79,39 @@ Now NVIDIA is the only GPU (`/dev/dri/by-path/` shows a single card), the laptop
 through it, and MangoWM needs **no** `WLR_DRM_DEVICES` and no launcher wrapper. The session file keeps its
 stock `Exec=mango`. Cost: higher battery use, so this suits docked use.
 
+## 5. Chrome: fix "Missing WebGL Support"
+
+Symptom: sites say WebGL is missing. `chrome://gpu` shows everything as "Software only" and
+`GPU process was unable to boot: GPU access is disabled after the GPU process crash limit was reached`.
+
+Cause: on NVIDIA 550 + Wayland the Chrome GPU process segfaults (exit code 11). After 3 crashes Chrome gives up on
+the GPU for the rest of the session. The log also says `'--ozone-platform=wayland' is not compatible with Vulkan`.
+The GPU itself is fine: the "Hardware GPU" section of the report shows WebGL working.
+
+Fix: start Chrome without Vulkan and with the OpenGL ANGLE backend. Google's launcher does **not** read
+`~/.config/chrome-flags.conf`, so override the desktop entry for your user:
+
+```bash
+mkdir -p ~/.local/share/applications
+sed -E 's|^Exec=/usr/bin/google-chrome-stable|Exec=/usr/bin/google-chrome-stable --disable-features=Vulkan --use-angle=gl|' \
+  /usr/share/applications/google-chrome.desktop > ~/.local/share/applications/google-chrome.desktop
+update-desktop-database ~/.local/share/applications
+```
+
+Then quit Chrome completely (`pkill chrome`; this also resets the crash counter) and reopen it from the launcher.
+The flags only apply when started through the desktop entry, not from a terminal.
+
+Verify in `chrome://gpu`: WebGL and WebGPU "Hardware accelerated", `GL_RENDERER` shows the NVIDIA card, and
+`GPU process crash count : 0`. Test page: `https://get.webgl.org`.
+
+If it still crashes: add `--ozone-platform=x11` (XWayland, most stable on NVIDIA), and consider a newer NVIDIA
+driver. The 550 `nvidia_drm` module logs `nv_drm_revoke_modeset_permission` warnings in `journalctl -k`.
+
 ## Troubleshooting
 
 | Problem | Check |
 |---|---|
+| Chrome says WebGL is missing | `chrome://gpu`. If "Software only" with a crash limit message, redo step 5 and `pkill chrome`. |
 | `nvidia-smi` cannot talk to the driver | MOK not enrolled: `mokutil --list-enrolled`. Redo step 2. |
 | Mango missing at GDM | Redo step 3, then `systemctl restart gdm3`. |
 | Back at GDM right after login | `WLR_DRM_DEVICES` points at a card that no longer exists. Remove it, or use `ls -l /dev/dri/by-path/`. |
