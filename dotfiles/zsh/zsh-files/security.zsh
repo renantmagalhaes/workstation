@@ -1,3 +1,4 @@
+typeset -g _SECURITY_CHECKS_FILE="${${(%):-%x}:A:h}/security_checks.py"
 typeset -gA _SECURITY_USAGE
 
 _SECURITY_USAGE[dns-records]='Usage: dns-records NAME [TYPE ...]
@@ -39,6 +40,7 @@ Example: subdomain-enum example.org'
 _SECURITY_USAGE[security-txt]='Usage: security-txt DOMAIN
   DOMAIN  Domain name in ASCII or punycode
           Fetches https://DOMAIN/.well-known/security.txt and summarizes standard fields
+          Missing Contact, invalid Expires or expired files return nonzero.
 Example: security-txt example.org'
 
 _SECURITY_USAGE[cors-check]='Usage: cors-check URL [ORIGIN]
@@ -72,8 +74,9 @@ _SECURITY_USAGE[wayback-urls]='Usage: wayback-urls DOMAIN [PATTERN]
   PATTERN  Optional extended regex (case-insensitive) used to filter archived URLs
 Example: wayback-urls example.org "\.js$"'
 
-_SECURITY_USAGE[jwt-inspect]='Usage: jwt-inspect TOKEN
-  TOKEN  Compact JWT in header.payload.signature form; an optional "Bearer " prefix is ignored
+_SECURITY_USAGE[jwt-inspect]='Usage: jwt-inspect [TOKEN|-]
+  TOKEN  Omit TOKEN or use - to read from stdin.
+         Compact JWT in header.payload.signature form; an optional "Bearer " prefix is ignored
          Decodes header and payload without verifying the signature
 Example: jwt-inspect eyJhbGciOiJub25lIn0.eyJzdWIiOiIxMjMifQ.'
 
@@ -101,6 +104,7 @@ Example: cert-subdomains example.org
 _SECURITY_USAGE[tls-info]='Usage: tls-info HOST [PORT]
   HOST  Hostname, IPv4 address, or IPv6 address
   PORT  TCP port from 1 to 65535 (default: 443)
+        Returns nonzero on connection, chain or identity verification failure.
 Example: tls-info example.org 443'
 
 _SECURITY_USAGE[ip-info]='Usage: ip-info IP_OR_CIDR
@@ -144,18 +148,13 @@ function _security_usage_error() {
   _security_usage "$name"
 }
 
+function _security_checks() {
+  python3 "$_SECURITY_CHECKS_FILE" "$@"
+}
+
 function _security_normalize_url() {
   emulate -L zsh
-  local target=$1 normalized
-  [[ -z $target || $target == *[[:space:]]* ]] && return 1
-  if [[ $target == *://* ]]; then
-    [[ $target == http://* || $target == https://* ]] || return 1
-    normalized=$target
-  else
-    normalized="https://${target}"
-  fi
-  [[ $normalized =~ '^https?://[^/[:space:]]+' ]] || return 1
-  print -r -- "$normalized"
+  print -rn -- "$1" | _security_checks url 2>/dev/null
 }
 
 function _security_normalize_origin() {
@@ -210,7 +209,7 @@ cors-check URL [ORIGIN]       Probe CORS policy with an arbitrary origin
 security-txt DOMAIN           Fetch and summarize /.well-known/security.txt
 url-endpoints URL [PATTERN]   Extract links, scripts and forms from a page
 wayback-urls DOMAIN [PATTERN] List archived URLs from the Wayback Machine
-jwt-inspect TOKEN             Decode a JWT and inspect its claims and expiry
+jwt-inspect [TOKEN|-]         Decode a JWT and inspect its claims and expiry
 rdap-domain DOMAIN            Look up domain registration data via RDAP
 file-sha256 FILE [DIGEST]     Print or verify a SHA-256 digest
 local-listeners               Show local listening sockets and available process details
@@ -235,7 +234,7 @@ Examples
   security-txt example.org
   url-endpoints example.org 'api|\.js$'
   wayback-urls example.org '\.js$'
-  jwt-inspect eyJhbGciOiJub25lIn0.eyJzdWIiOiIxMjMifQ.
+  jwt-inspect < token.txt
   rdap-domain example.org
   recon-report example.org
   ip-info 192.0.2.15/24
@@ -301,8 +300,8 @@ function dns-records() {
   for rr in "${types[@]}"; do
     _security_dns_query "$name $rr" -q "$name." -t "$rr" || {
       # A resolver can reject one type while answering the rest.
-      (( $? == 3 )) || return 1
-      result=1
+      result=$?
+      (( result == 3 )) || return $result
     }
   done
   return $result
@@ -529,7 +528,8 @@ function local-listeners() {
   if (( $+commands[ss] )); then
     ss -lntup
   else
-    lsof -nP -iTCP -sTCP:LISTEN
+    setopt pipefail
+    lsof -nP -iTCP -sTCP:LISTEN -iUDP | awk '!/ UDP .*->/'
   fi
 }
 
@@ -549,21 +549,27 @@ function tls-info() {
     _security_usage_error tls-info 'PORT must be an integer from 1 to 65535'
     return 2
   fi
-  local -a cmd=(openssl s_client -connect "$host:$port" -showcerts)
-  if [[ $host == *[a-zA-Z]* ]]; then
-    cmd+=(-servername "$host")
+  local kind endpoint output rc=0
+  if [[ $host == \[*\] ]]; then
+    host=${host[2,-2]}
   fi
-  local output
-  if (( $+commands[timeout] )); then
-    output=$(command timeout 15 "${cmd[@]}" </dev/null 2>&1)
+  kind=$(_security_checks host "$host") || return 2
+  endpoint="$host:$port"
+  [[ $kind == 6 ]] && endpoint="[$host]:$port"
+  local -a cmd=(openssl s_client -connect "$endpoint" -showcerts -verify_return_error)
+  if [[ $kind == dns ]]; then
+    cmd+=(-servername "$host" -verify_hostname "$host")
   else
-    output=$(command "${cmd[@]}" </dev/null 2>&1)
+    cmd+=(-verify_ip "$host")
   fi
-  if [[ $output != *'-----BEGIN CERTIFICATE-----'* ]]; then
-    print -u2 -r -- "tls-info: could not retrieve a certificate from $host:$port"
-    [[ -n $output ]] && print -r -- "$output" | command tail -n 3 >&2
+  output=$(_security_timeout 15 "${cmd[@]}" </dev/null 2>&1) || rc=$?
+  if (( rc )) || [[ $output =~ 'Verify return code: [1-9]' || $output != *'-----BEGIN CERTIFICATE-----'* ]]; then
+    print -u2 -r -- "tls-info: connection or verification failed for $endpoint"
+    print -r -- "$output" | command head -n 6 >&2
+    (( rc )) && return $rc
     return 1
   fi
+  print -r -- "Verified certificate chain and peer identity for $host"
   local cert=${output#*'-----BEGIN CERTIFICATE-----'}
   cert="-----BEGIN CERTIFICATE-----${cert%%-----END CERTIFICATE-----*}-----END CERTIFICATE-----"$'\n'
   local -a session
@@ -654,14 +660,25 @@ function http-security-headers() {
   if (( $#cookies )); then
     print -r -- ''
     print -r -- 'Cookies:'
-    local cookie cookie_lower
+    local cookie attr
+    local -A flags
     local -a missing
     for cookie in "${cookies[@]}"; do
-      cookie_lower="; ${(L)cookie}"
+      flags=()
+      for attr in "${(@s:;:)${cookie#*;}}"; do
+        [[ $cookie == *';'* ]] || break
+        attr=${attr#"${attr%%[![:space:]]*}"}
+        attr=${attr%"${attr##*[![:space:]]}"}
+        case ${attr:l} in
+          secure) flags[secure]=1 ;;
+          httponly) flags[httponly]=1 ;;
+          samesite=strict|samesite=lax|samesite=none) flags[samesite]=1 ;;
+        esac
+      done
       missing=()
-      [[ $cookie_lower == *'; secure'* ]] || missing+=(Secure)
-      [[ $cookie_lower == *'; httponly'* ]] || missing+=(HttpOnly)
-      [[ $cookie_lower == *'; samesite='* ]] || missing+=(SameSite)
+      (( $+flags[secure] )) || missing+=(Secure)
+      (( $+flags[httponly] )) || missing+=(HttpOnly)
+      (( $+flags[samesite] )) || missing+=(SameSite)
       if (( $#missing )); then
         printf '  %-30s missing: %s\n' "${cookie%%=*}" "${(j:, :)missing}"
       else
@@ -1025,53 +1042,12 @@ function security-txt() {
   fi
   local url="https://${domain}/.well-known/security.txt"
   local body
-  body=$(command curl -fsSL --max-time 15 --max-redirs 5 "$url" 2>/dev/null) || {
-    print -u2 -r -- "security-txt: no security.txt found for $domain"
+  body=$(command curl -fsSL --proto '=https' --max-time 15 --max-redirs 5 "$url") || {
+    print -u2 -r -- "security-txt: failed to fetch $url"
     return 1
   }
-  local line key value
-  local -A fields
-  for line in "${(@f)body}"; do
-    line=${line%$'\r'}
-    [[ -z $line || $line == '#'* || $line != *:* ]] && continue
-    key=${(L)${line%%:*}}
-    value=${line#*:}
-    value=${value#"${value%%[![:space:]]*}"}
-    value=${value%"${value##*[![:space:]]}"}
-    [[ -n $value ]] || continue
-    fields[$key]+="${fields[$key]:+, }$value"
-  done
-  if (( ${#fields} == 0 )); then
-    print -u2 -r -- "security-txt: no fields found at $url"
-    return 1
-  fi
-  if (( $+fields[expires] )); then
-    if python3 -c 'import datetime as d, sys
-try:
-    x = d.datetime.fromisoformat(sys.argv[1].replace("Z", "+00:00"))
-except ValueError:
-    sys.exit(2)
-if x.tzinfo is None:
-    x = x.replace(tzinfo=d.timezone.utc)
-sys.exit(0 if x <= d.datetime.now(d.timezone.utc) else 1)' "${fields[expires]}" 2>/dev/null; then
-      fields[expires]+=' (expired)'
-    fi
-  fi
   print -r -- "URL      $url"
-  local -a keys=(contact expires encryption acknowledgment preferred-languages canonical policy hiring)
-  local -A labels=(contact Contact expires Expires encryption Encryption acknowledgment Acknowledgment preferred-languages Preferred-Languages canonical Canonical policy Policy hiring Hiring)
-  local known
-  for known in "${keys[@]}"; do
-    (( $+fields[$known] )) && printf '%-20s %s\n' "${labels[$known]}" "${fields[$known]}"
-  done
-  local -a rest
-  for key in "${(@k)fields}"; do
-    (( $+labels[$key] )) || rest+=("$key")
-  done
-  for key in "${(o)rest[@]}"; do
-    printf '%-20s %s\n' "$key" "${fields[$key]}"
-  done
-  return 0
+  print -r -- "$body" | _security_checks security-txt
 }
 
 function cors-check() {
@@ -1286,96 +1262,15 @@ PY
 
 function jwt-inspect() {
   emulate -L zsh
-  if (( $# != 1 )); then
+  if (( $# > 1 )) || { (( $# == 0 )) && [[ -t 0 ]]; }; then
     _security_usage jwt-inspect
     return 2
   fi
-  python3 - "$1" <<'PY'
-import base64
-import json
-import sys
-import time
-from datetime import datetime, timezone
-
-raw = sys.argv[1].strip()
-if raw.lower().startswith("bearer "):
-    raw = raw[7:].strip()
-parts = raw.split(".")
-if len(parts) != 3:
-    sys.exit(f"jwt-inspect: expected a compact JWT with 3 parts, got {len(parts)}")
-if not parts[0] or not parts[1]:
-    sys.exit("jwt-inspect: missing header or payload")
-
-def decode(part, name):
-    try:
-        padded = part + "=" * (-len(part) % 4)
-        return json.loads(base64.urlsafe_b64decode(padded.encode("ascii")))
-    except Exception as error:
-        sys.exit(f"jwt-inspect: could not decode {name}: {error}")
-
-header = decode(parts[0], "header")
-payload = decode(parts[1], "payload")
-if not isinstance(header, dict) or not isinstance(payload, dict):
-    sys.exit("jwt-inspect: header and payload must be JSON objects")
-
-print("Header")
-print(json.dumps(header, indent=2, sort_keys=True))
-print()
-print("Payload")
-print(json.dumps(payload, indent=2, sort_keys=True))
-
-warnings = []
-alg = header.get("alg")
-if not isinstance(alg, str) or not alg:
-    warnings.append('missing "alg" header')
-elif alg.lower() == "none":
-    warnings.append('unsigned token (alg is "none")')
-
-print()
-print("Claims")
-for claim, label in (("iss", "Issuer"), ("sub", "Subject"), ("aud", "Audience"), ("jti", "JWT ID")):
-    if claim in payload:
-        value = payload[claim]
-        if isinstance(value, list):
-            value = ", ".join(map(str, value))
-        print(f"  {label:<12} {value}")
-now = time.time()
-for claim, label in (("iat", "Issued at"), ("nbf", "Not before"), ("exp", "Expires")):
-    if claim not in payload:
-        continue
-    value = payload[claim]
-    if not isinstance(value, (int, float)):
-        print(f"  {label:<12} {value}")
-        continue
-    try:
-        stamp = datetime.fromtimestamp(value, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-    except (OverflowError, OSError, ValueError):
-        print(f"  {label:<12} {value}")
-        continue
-    note = ""
-    if claim == "exp":
-        if value <= now:
-            note = " (EXPIRED)"
-            warnings.append("token is expired")
-        else:
-            remaining = int(value - now)
-            note = f" (in {remaining // 86400}d {(remaining % 86400) // 3600}h)"
-    elif claim == "nbf" and value > now:
-        note = " (not yet valid)"
-        warnings.append("token is not yet valid")
-    print(f"  {label:<12} {stamp}{note}")
-if "scope" in payload or "scp" in payload:
-    scope = payload.get("scope", payload.get("scp"))
-    if isinstance(scope, list):
-        scope = " ".join(map(str, scope))
-    print(f"  {'Scope':<12} {scope}")
-
-if warnings:
-    print()
-    print("Warnings")
-    for warning in warnings:
-        print(f"  ! {warning}")
-PY
+  if (( $# == 0 )) || [[ $1 == - ]]; then
+    _security_checks jwt
+  else
+    print -rn -- "$1" | _security_checks jwt
+  fi
 }
 
 function rdap-domain() {
@@ -1520,7 +1415,7 @@ function _recon_parse_target() {
   fi
   parsed=$(python3 -c 'import sys, urllib.parse
 u = urllib.parse.urlsplit(sys.argv[1])
-if not u.hostname:
+if not u.hostname or u.username is not None:
     sys.exit(1)
 print(u.geturl())
 print(u.hostname.lower())
