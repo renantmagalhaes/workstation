@@ -18,6 +18,7 @@ Item {
     signal rowClicked(int modelIndex)
 
     readonly property int currentModelIndex: selectableIndices.length > 0 ? (selectableIndices[currentSelectable] ?? -1) : -1
+    onCurrentModelIndexChanged: listView.syncSelection()
 
     function positionAt(modelIndex: int): void {
         listView.positionViewAtIndex(modelIndex, ListView.Contain);
@@ -68,7 +69,12 @@ Item {
         boundsBehavior: Flickable.StopAtBounds
         topMargin: 6
         bottomMargin: 6
-        currentIndex: list.currentModelIndex
+        // Replacing the model resets ListView to row zero, often a section header.
+        // Restore the selection even when the first selectable index stays the same.
+        function syncSelection(): void {
+            currentIndex = list.currentModelIndex;
+        }
+        onModelChanged: syncSelection()
 
         // Selection highlight slides between rows instead of cross-fading.
         highlightFollowsCurrentItem: false
