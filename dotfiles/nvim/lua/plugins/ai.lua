@@ -113,6 +113,10 @@ return {
       { "<leader>ii", ":CodeCompanion<CR>", mode = "v", desc = "AI inline: rewrite selection" },
       { "<leader>is", "<cmd>CodeCompanionChat Add<CR>", mode = "v", desc = "AI: add selection to chat" },
     },
+    config = function(_, opts)
+      require("codecompanion").setup(opts)
+      require("config.ai_approval").setup()
+    end,
     opts = function()
       local oc = require("config.opencode_go")
       local ui = require("config.ai_ui")
@@ -150,6 +154,15 @@ return {
           },
         },
         interactions = {
+          shared = {
+            keymaps = {
+              accept_change = { modes = { n = "<M-y>" } },
+              reject_change = { modes = { n = "<M-r>" } },
+              always_accept = { modes = { n = "<M-a>" } },
+              view_diff = { modes = { n = "<M-v>" } },
+              cancel = { modes = { n = "<M-x>" } },
+            },
+          },
           chat = {
             adapter = "opencode_go",
             -- Short headers; lua/plugins/markdown.lua colors them (blue = you, purple = AI)
@@ -178,7 +191,7 @@ return {
             tools = {
               opts = {
                 -- Every chat can read, search, create and edit files (CodeCompanion's "files" group) without
-                -- typing @{files}. Safety prompts stay on: reads ask first (g1 always / g2 once / g3 reject),
+                -- typing @{files}. Safety prompts stay on: reads ask first,
                 -- each edit shows a diff to confirm, deletes always ask. Shell commands are NOT included;
                 -- type @{agent} in a message for those.
                 default_tools = { "files" },
@@ -190,6 +203,8 @@ return {
           background = { adapter = "opencode_go" },
         },
         display = {
+          -- Keep even large edits in the transcript. Alt-v opens the full view on demand.
+          diff = { threshold_for_chat = math.huge },
           -- The inline prompt box (and other CodeCompanion input boxes): Enter sends there too
           input = {
             keymaps = { send = { modes = { n = { "<CR>", "<C-s>" }, i = { "<CR>", "<C-s>" } } } },

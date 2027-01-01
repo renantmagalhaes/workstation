@@ -11,6 +11,7 @@
 -- lua/plugins/markdown.lua (role header colors).
 local M = {}
 
+local approval = require("config.ai_approval")
 local api = vim.api
 local uv = vim.uv
 
@@ -361,6 +362,7 @@ end
 
 ---@class AIBarSegment
 ---@field parts { [1]: string, [2]: string }[] text + highlight group pairs, shown or dropped together
+---@field action? integer Clickable approval choice
 ---@field prio? integer lower is dropped first when the bar is too narrow; nil = always shown
 
 ---Build a winbar line, dropping optional segments (lowest prio first) until it fits the window
@@ -394,8 +396,14 @@ local function fit_bar(width, left, right)
     local out = {}
     for _, seg in ipairs(list) do
       if not seg.dropped then
+        if seg.action then
+          table.insert(out, "%" .. seg.action .. "@v:lua.AIApprovalClick@")
+        end
         for _, part in ipairs(seg.parts) do
           table.insert(out, "%#" .. part[2] .. "#" .. part[1]:gsub("%%", "%%%%"))
+        end
+        if seg.action then
+          table.insert(out, "%T")
         end
       end
     end
@@ -426,6 +434,23 @@ function M.input_winbar()
   local chat = chat_obj(api.nvim_win_get_buf(win))
   local bufnr = chat and chat.bufnr
   local state = bufnr and chats[bufnr]
+  local hints = approval.hints(bufnr)
+  if hints then
+    local actions = { text(" Alt+", "AIStatusWait") }
+    local function action(label, hint, priority)
+      if hints[label] then
+        local segment = text(" " .. hint .. " ", "AIStatusKey", priority)
+        segment.action = hints[label]
+        table.insert(actions, segment)
+      end
+    end
+    action("Accept", "Y once")
+    action("Reject", "R reject")
+    action("View", "V view", 3)
+    action("Always accept", "A always", 2)
+    action("Cancel", "X cancel", 1)
+    return fit_bar(width, actions, {})
+  end
   if state then
     local wait = state.phase == "approval" or state.phase == "question"
     local status = wait and (" " .. state.label) or (" " .. SPINNER[frame] .. " " .. state.label .. "…")
@@ -496,6 +521,7 @@ function M.setup()
 
   -- A chat turn: submit -> request (thinking -> writing) -> tools -> request ... -> done
   on("CodeCompanionChatSubmitted", function(d)
+    approval.follow(chat_obj(d.bufnr))
     set_phase(d.bufnr, "thinking", "Thinking")
   end)
   on("CodeCompanionRequestStarted", function(d)
@@ -552,12 +578,15 @@ function M.setup()
     end
   end)
   on("CodeCompanionChatDone", function(d)
+    approval.clear(d.bufnr)
     end_turn(d.bufnr, "done")
   end)
   on("CodeCompanionChatStopped", function(d)
+    approval.clear(d.bufnr)
     end_turn(d.bufnr, "stopped")
   end)
-  on("CodeCompanionChatClosed", function(d)
+  on({ "CodeCompanionChatClosed", "CodeCompanionChatCleared" }, function(d)
+    approval.clear(d.bufnr)
     if chats[d.bufnr] then
       clear_chat_mark(d.bufnr, chats[d.bufnr])
     end
@@ -566,6 +595,9 @@ function M.setup()
   on("CodeCompanionChatOpened", function(d)
     vim.schedule(function()
       attach_input_winbar(d.bufnr)
+      if approval.hints(d.bufnr) then
+        approval.follow(chat_obj(d.bufnr))
+      end
     end)
   end)
 
