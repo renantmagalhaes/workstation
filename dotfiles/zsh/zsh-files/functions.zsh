@@ -25,6 +25,8 @@ function ip-geolocation() {
     curl -fsS "http://ip-api.com/json/$1" | jq .
 }
 
+source "${${(%):-%x}:A:h}/security.zsh"
+
 ### find alias
 function find-folder () {
   find "${1:-.}" -type d -iname "${2:-*}" -print
